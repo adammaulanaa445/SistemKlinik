@@ -21,16 +21,14 @@
 		pasien: [
 			{ label: 'Dashboard', icon: '🏠', href: '/app/pasien' },
 			{ label: 'Kunjungan', icon: '📝', href: '/app/kunjungan' },
-			{ label: 'Booking', icon: '??', href: '/app/booking' },
+			{ label: 'Booking', icon: '🔖', href: '/app/booking' },
 			{ label: 'Antrian', icon: '🔢', href: '/app/antrian' },
 			{ label: 'Riwayat', icon: '🕘', href: '/app/riwayat' },
 			{ label: 'Profil', icon: '👤', href: '/app/profil' }
 		],
 		dokter: [
 			{ label: 'Dashboard', icon: '🏠', href: '/app/dokter', match: ['/app/dokter', '/app/pemeriksaan'] },
-			{ label: 'Antrian', icon: '🔢', href: '/app/dokter/antrian' },
-			{ label: 'Appointment', icon: '??', href: '/app/appointments' },
-			{ label: 'Appointment', icon: '??', href: '/app/appointments' },
+			{ label: 'Appointment', icon: '📅', href: '/app/appointments' },
 			{ label: 'Pasien', icon: '👥', href: '/app/dokter/pasien' },
 			{ label: 'Rekam Medis', icon: '📋', href: '/app/dokter/rekam-medis' },
 			{ label: 'Jadwal', icon: '📅', href: '/app/dokter/jadwal' }
@@ -38,7 +36,7 @@
 		petugas: [
 			{ label: 'Antrian & Pembayaran', icon: '🏠', href: '/app/petugas' },
 			{ label: 'Pendaftaran', icon: '📝', href: '/app/petugas/pendaftaran' },
-			{ label: 'Cari Pasien', icon: '🔍', href: '/app/petugas/cari-pasien' },
+			{ label: 'Data Pasien', icon: '🔍', href: '/app/petugas/cari-pasien' },
 			{ label: 'Pasien', icon: '👥', href: '/app/petugas/pasien' }
 		],
 		farmasi: [
@@ -54,7 +52,7 @@
 			{ label: 'Pasien', icon: '👥', href: '/app/admin/pasien' },
 			{ label: 'Laporan', icon: '📊', href: '/app/admin/laporan' },
 			{ label: 'Pengguna', icon: '🔑', href: '/app/admin/pengguna' },
-			{ label: 'Audit Log', icon: '??', href: '/app/admin/audit-log' },
+			{ label: 'Audit Log', icon: '🔍', href: '/app/admin/audit-log' },
 		]
 	};
 
@@ -86,7 +84,7 @@
 
 {#if checked}
 	<div class="flex min-h-screen flex-col md:flex-row">
-		<aside class="flex w-full shrink-0 flex-col bg-teal-900 text-white md:w-60">
+		<aside class="flex w-full shrink-0 flex-col bg-teal-900 text-white md:w-60" style="position: sticky; top: 0; height: 100vh;">
 			<div class="flex items-center gap-2 px-5 py-5">
 				<span class="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15 text-lg">💚</span>
 				<span class="text-lg font-bold">SistemKlinik</span>

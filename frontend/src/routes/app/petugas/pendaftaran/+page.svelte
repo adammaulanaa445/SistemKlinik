@@ -19,7 +19,7 @@
 	let submitting = $state(false);
 	let error = $state('');
 	let errors = $state({});
-	let form = $state({ complaint: '', nik: '', gender: 'L', birth_date: '', address: '' });
+	let form = $state({ complaint: '', nik: '', gender: 'L', birth_date: '', address: '', allergies: '', td: '', suhu: '', nadi: '', bb: '' });
 	let needsProfile = $state(false);
 
 	const hariLabel = { senin: 'Senin', selasa: 'Selasa', rabu: 'Rabu', kamis: 'Kamis', jumat: 'Jumat', sabtu: 'Sabtu', minggu: 'Minggu' };
@@ -116,11 +116,13 @@
 	<div class="flex items-start justify-between gap-3">
 	<div>
 	<h1 class="text-xl font-bold text-slate-800">Pendaftaran Kunjungan — Petugas</h1>
-	<p class="text-xs text-slate-400">Include: <span class="font-mono">Cari Data Pasien</span> (D2) — pasien dipakai ulang</p>
+	<p class="text-xs text-slate-500">Daftarkan kunjungan atas nama pasien. Ikuti 3 langkah.</p>
 	</div>
-	<a href="/app/petugas/cari-pasien" class="shrink-0 rounded-xl border bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Cari Data Pasien</a>
+	<div class="flex gap-2">
+		<a href="/app/petugas/pasien" class="rounded-xl border bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Data Pasien</a>
+		<a href="/register" class="rounded-xl border bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">+ Pasien Baru (Walk-in)</a>
 	</div>
-	<p class="mb-5 text-sm text-slate-500">Daftarkan kunjungan atas nama pasien. Ikuti 3 langkah.</p>
+	</div>
 	{#if loading}
 		<p class="rounded-xl border bg-white p-6 text-center text-sm text-slate-500 shadow-sm">Memuat...</p>
 	{:else}
@@ -247,7 +249,22 @@
 								<div><label class="mb-1 block text-sm font-medium" for="birth_date">Tanggal Lahir</label><input id="birth_date" type="date" bind:value={form.birth_date} required class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />{#if errors.birth_date}<p class="mt-1 text-xs text-red-600">{errors.birth_date[0]}</p>{/if}</div>
 							</div>
 							<div><label class="mb-1 block text-sm font-medium" for="address">Alamat</label><textarea id="address" bind:value={form.address} required rows="2" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" placeholder="Jl. ..."></textarea>{#if errors.address}<p class="mt-1 text-xs text-red-600">{errors.address[0]}</p>{/if}</div>
-						{/if}
+							{/if}
+							<div class="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+							<p class="mb-2 text-sm font-semibold text-slate-700">📋 Tanda Vital Awal</p>
+							<div class="grid grid-cols-4 gap-3">
+								<div><label class="mb-1 block text-xs font-medium text-slate-600" for="td">TD (mmHg)</label><input id="td" bind:value={form.td} placeholder="120/80" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
+								<div><label class="mb-1 block text-xs font-medium text-slate-600" for="suhu">Suhu (°C)</label><input id="suhu" bind:value={form.suhu} placeholder="36.5" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
+								<div><label class="mb-1 block text-xs font-medium text-slate-600" for="nadi">Nadi (bpm)</label><input id="nadi" bind:value={form.nadi} placeholder="72" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
+								<div><label class="mb-1 block text-xs font-medium text-slate-600" for="bb">BB (kg)</label><input id="bb" bind:value={form.bb} placeholder="50" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
+							</div>
+							</div>
+							<div class="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+							<p class="mb-2 text-sm font-semibold text-slate-700">📋 Data Pasien & Alergi</p>
+							<div class="grid grid-cols-2 gap-3">
+								<div><label class="mb-1 block text-xs font-medium text-slate-600" for="allergies">Riwayat Alergi <span class="text-slate-400">(opsional)</span></label><textarea id="allergies" bind:value={form.allergies} rows="2" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" placeholder="Naloksini, Lateks, Susu..."></textarea></div>
+							</div>
+							</div>
 						<div><label class="mb-1 block text-sm font-medium" for="complaint">Keluhan</label><textarea id="complaint" bind:value={form.complaint} required rows="3" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" placeholder="Contoh: Demam 2 hari, batuk pilek..."></textarea>{#if errors.complaint}<p class="mt-1 text-xs text-red-600">{errors.complaint[0]}</p>{/if}</div>
 						{#if error}<p class="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-200">{error}</p>{/if}
 						<button type="submit" disabled={submitting} class="w-full rounded-xl bg-teal-600 py-3 text-sm font-semibold text-white shadow hover:bg-teal-700 disabled:opacity-50">{submitting ? 'Mendaftarkan...' : 'Daftar Kunjungan'}</button>

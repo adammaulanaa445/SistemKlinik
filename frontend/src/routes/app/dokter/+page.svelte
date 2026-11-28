@@ -8,8 +8,8 @@
 
 	const statusLabel = {
 		menunggu: 'Menunggu',
-		dipanggil: 'Dipanggil',
-		diproses: 'Diperiksa'
+		diproses: 'Sedang Diperiksa',
+		selesai: 'Selesai Hari Ini'
 	};
 
 	onMount(async () => {
@@ -39,8 +39,12 @@
 			<p class="text-xs text-gray-500">Menunggu</p>
 		</div>
 		<div class="rounded-xl border bg-white p-4 text-center shadow-sm">
-			<p class="text-2xl font-bold text-teal-600">{summary.selesai}</p>
-			<p class="text-xs text-gray-500">Selesai</p>
+			<p class="text-2xl font-bold text-teal-600">{summary.diproses}</p>
+			<p class="text-xs text-gray-500">Sedang Diperiksa</p>
+		</div>
+		<div class="rounded-xl border bg-white p-4 text-center shadow-sm">
+			<p class="text-2xl font-bold text-emerald-600">{summary.selesai}</p>
+			<p class="text-xs text-gray-500">Selesai Hari Ini</p>
 		</div>
 	</div>
 

@@ -45,7 +45,7 @@
 
 <div class="mx-auto max-w-5xl">
 	<h1 class="text-xl font-bold text-slate-800">Antrian Saya Hari Ini</h1>
-	<p class="mb-4 text-sm text-slate-500">Hanya menampilkan pasien Anda — difilter otomatis oleh sistem (doctor_id).</p>
+	<p class="mb-4 text-sm text-slate-500">Hanya menampilkan pasien Anda.</p>
 
 	<div class="mb-4 flex flex-wrap items-center gap-2">
 		{#each [{ key: 'all', label: 'Semua' }, { key: 'menunggu', label: 'Menunggu' }, { key: 'dipanggil', label: 'Dipanggil' }, { key: 'diproses', label: 'Diperiksa' }, { key: 'selesai', label: 'Selesai' }] as t}

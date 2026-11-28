@@ -22,15 +22,14 @@
 
 <div class="min-h-screen bg-[#F0FDFA] bg-gradient-to-b from-[#ECFEFF] to-[#F0FDFA]">
 	<!-- HERO -->
-	<section class="mx-auto max-w-6xl px-4 pt-10 pb-6 md:px-6 md:pt-14">
-		<div class="grid items-center gap-8 md:grid-cols-2 md:gap-10">
-			<!-- Left: copy -->
+	<section class="mx-auto max-w-6xl px-4 pt-10 pb-8 md:px-6 md:pt-14 md:pb-10">
+		<div class="grid items-center gap-8 md:grid-cols-2 md:gap-12">
 			<div>
-				<p class="mb-3 inline-flex items-center gap-2 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold tracking-wide text-teal-700 ring-1 ring-teal-100">
+				<p class="mb-3 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-semibold tracking-wide text-teal-700 ring-1 ring-teal-100">
 					<span class="h-2 w-2 rounded-full bg-teal-500"></span>
 					Sistem Klinik Terpadu
 				</p>
-				<h1 class="text-[28px] font-extrabold leading-[1.15] tracking-tight text-slate-900 md:text-[40px]">
+				<h1 class="text-[26px] font-extrabold leading-[1.2] tracking-tight text-slate-900 md:text-[38px]">
 					Pelayanan Kesehatan <br />
 					<span class="text-teal-600">yang Lebih Mudah</span><br />
 					dan Teratur
@@ -42,7 +41,7 @@
 				<div class="mt-7 flex flex-wrap gap-3">
 					<button
 						onclick={handleDaftar}
-						class="cursor-pointer inline-flex items-center justify-center gap-2 rounded-full bg-teal-600 px-7 py-3 text-sm font-semibold text-white shadow-sm shadow-teal-200 transition hover:bg-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
+						class="inline-flex items-center justify-center gap-2 rounded-full bg-teal-600 px-7 py-3 text-sm font-semibold text-white shadow-sm shadow-teal-200 transition hover:bg-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
 					>
 						Daftar Kunjungan
 						<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -54,7 +53,7 @@
 						Lihat Layanan
 					</a>
 				</div>
-				<div class="mt-8 flex items-center gap-3 text-xs text-slate-500">
+				<div class="mt-8 flex flex-wrap items-center gap-3 text-xs text-slate-500">
 					<div class="flex -space-x-2">
 						<span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-[10px] font-bold text-white ring-2 ring-white">A</span>
 						<span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-cyan-500 text-[10px] font-bold text-white ring-2 ring-white">B</span>
@@ -67,11 +66,9 @@
 				</div>
 			</div>
 
-			<!-- Right: image card -->
-			<div class="relative flex justify-center md:justify-end">
-				<div class="absolute -top-4 -right-4 h-72 w-72 rounded-full bg-teal-100/60 blur-2xl md:h-80 md:w-80"></div>
+			<div class="relative flex justify-center">
 				<div class="relative w-full max-w-[420px]">
-					<div class="overflow-hidden rounded-[28px] bg-white p-2 shadow-xl shadow-teal-100 ring-1 ring-slate-100">
+					<div class="overflow-hidden rounded-[24px] bg-white p-3 shadow-xl shadow-teal-100 ring-1 ring-slate-100">
 						<div class="relative flex h-[300px] flex-col items-center justify-center overflow-hidden rounded-[20px] bg-gradient-to-br from-teal-500 via-teal-600 to-cyan-600 p-6 text-white md:h-[360px]">
 							<div class="absolute -top-10 -right-10 h-40 w-40 rounded-full bg-white/10"></div>
 							<div class="absolute -bottom-12 -left-12 h-56 w-56 rounded-full bg-white/10"></div>
@@ -79,10 +76,10 @@
 							<div class="relative flex flex-col items-center text-center">
 								<div class="flex h-20 w-20 items-center justify-center rounded-2xl bg-white/15 backdrop-blur ring-1 ring-white/20">
 									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="h-10 w-10">
-										<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-										<circle cx="9" cy="7" r="4" />
-										<path d="M16 11a4 4 0 0 1 3.5 2.1 4 4 0 0 1 .5 1.9v1" />
-										<circle cx="16" cy="7" r="3" />
+										<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+										<circle cx="9" cy="7" r="4"/>
+										<path d="M16 11a4 4 0 0 1 3.5 2.1 4 4 0 0 1 .5 1.9v1"/>
+										<circle cx="16" cy="7" r="3"/>
 									</svg>
 								</div>
 								<p class="mt-4 text-sm font-semibold tracking-wide text-white/90">Foto Dokter & Pasien Lansia</p>
@@ -112,15 +109,17 @@
 						</div>
 						<div>
 							<p class="text-xs font-bold text-slate-800">Jadwal Hari Ini</p>
-							<p class="text-xs text-slate-500">{jadwalLoading ? 'Memuat...' : ((jadwalToday?.doctors_count ?? 0) + ' Dokter bertugas')}</p>
+							<p class="text-xs text-slate-500">{jadwalLoading ? 'Memuat...' : (jadwalToday?.doctors_count ?? 0) + ' Dokter bertugas'}</p>
 						</div>
 					</div>
 				</div>
 			</div>
 		</div>
+	</section>
 
-		<!-- 4 stat cards -->
-		<div class="mt-10 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+	<!-- 4 stat cards -->
+	<section class="mx-auto max-w-6xl px-4 pb-12 md:px-6">
+		<div class="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
 			<div class="rounded-2xl border border-slate-100 bg-white p-5 text-center shadow-sm">
 				<p class="text-2xl font-extrabold tracking-tight text-teal-600 md:text-[26px]">6+</p>
 				<p class="text-sm font-semibold text-slate-800">Poli</p>
@@ -146,50 +145,49 @@
 
 	<!-- LAYANAN KAMI -->
 	<section class="mx-auto max-w-6xl px-4 pb-14 md:px-6">
-		<div class="rounded-[28px] bg-white px-5 py-8 shadow-sm ring-1 ring-slate-100 md:px-8 md:py-10">
-			<div class="text-center">
-				<h2 class="text-xl font-extrabold tracking-tight text-slate-900 md:text-2xl">Layanan Kami</h2>
-				<p class="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-slate-500">
-					Enam layanan utama untuk memenuhi kebutuhan kesehatan Anda sekeluarga
-				</p>
-				<div class="mx-auto mt-3 h-1 w-12 rounded-full bg-teal-500"></div>
+		<div class="rounded-[24px] bg-white px-5 py-8 shadow-sm ring-1 ring-slate-100 md:px-8 md:py-10">
+			<div class="flex items-center justify-between">
+				<div>
+					<h2 class="text-xl font-extrabold tracking-tight text-slate-900 md:text-2xl">Layanan Kami</h2>
+					<p class="mt-1 text-sm text-slate-500">Pilih layanan yang Anda butuhkan</p>
+				</div>
 			</div>
-			<div class="mt-8 grid grid-cols-3 gap-6 md:grid-cols-6 md:gap-4">
+			<div class="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
 				<div class="flex flex-col items-center text-center">
-					<div class="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-teal-600 shadow-md shadow-teal-100 ring-4 ring-teal-50 md:h-20 md:w-20">
+					<div class="flex h-14 w-14 items-center justify-center rounded-full bg-teal-600 shadow-md shadow-teal-100 ring-4 ring-teal-50 md:h-20 md:w-20">
 						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-7 w-7"><path d="M14.5 6.5a2.5 2.5 0 1 1-3.5 3.5L6 15v3h3l5-5a2.5 2.5 0 0 1 0-3.5z"/><path d="M13 7l3 3"/></svg>
 					</div>
-					<p class="mt-3 text-xs font-semibold leading-tight text-slate-800 md:text-sm">Pemeriksaan<br/>Umum</p>
+					<p class="mt-3 text-sm font-semibold leading-tight text-slate-800">Pemeriksaan<br/>Umum</p>
 				</div>
 				<div class="flex flex-col items-center text-center">
-					<div class="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-teal-600 shadow-md shadow-teal-100 ring-4 ring-teal-50 md:h-20 md:w-20">
+					<div class="flex h-14 w-14 items-center justify-center rounded-full bg-teal-600 shadow-md shadow-teal-100 ring-4 ring-teal-50 md:h-20 md:w-20">
 						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-7 w-7"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 11a3 3 0 1 0-6 0 3 3 0 0 0 6 0z"/><path d="M22 11h-3"/><path d="M20.5 9.5V11"/><path d="M19 12.5V11"/></svg>
 					</div>
-					<p class="mt-3 text-xs font-semibold leading-tight text-slate-800 md:text-sm">Konsultasi<br/>Dokter</p>
+					<p class="mt-3 text-sm font-semibold leading-tight text-slate-800">Konsultasi<br/>Dokter</p>
 				</div>
 				<div class="flex flex-col items-center text-center">
-					<div class="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-teal-600 shadow-md shadow-teal-100 ring-4 ring-teal-50 md:h-20 md:w-20">
+					<div class="flex h-14 w-14 items-center justify-center rounded-full bg-teal-600 shadow-md shadow-teal-100 ring-4 ring-teal-50 md:h-20 md:w-20">
 						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-7 w-7"><path d="M10 2v8l-3-3"/><path d="M14 2v8l3-3"/><path d="M10 10H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-3"/><path d="M12 14v6"/><path d="M9 17h6"/></svg>
 					</div>
-					<p class="mt-3 text-xs font-semibold leading-tight text-slate-800 md:text-sm">Farmasi</p>
+					<p class="mt-3 text-sm font-semibold leading-tight text-slate-800">Farmasi</p>
 				</div>
 				<div class="flex flex-col items-center text-center">
-					<div class="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-teal-600 shadow-md shadow-teal-100 ring-4 ring-teal-50 md:h-20 md:w-20">
+					<div class="flex h-14 w-14 items-center justify-center rounded-full bg-teal-600 shadow-md shadow-teal-100 ring-4 ring-teal-50 md:h-20 md:w-20">
 						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-7 w-7"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/><path d="M9 13h6"/><path d="M9 17h6"/></svg>
 					</div>
-					<p class="mt-3 text-xs font-semibold leading-tight text-slate-800 md:text-sm">Rekam Medis</p>
+					<p class="mt-3 text-sm font-semibold leading-tight text-slate-800">Rekam Medis</p>
 				</div>
 				<div class="flex flex-col items-center text-center">
-					<div class="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-teal-600 shadow-md shadow-teal-100 ring-4 ring-teal-50 md:h-20 md:w-20">
+					<div class="flex h-14 w-14 items-center justify-center rounded-full bg-teal-600 shadow-md shadow-teal-100 ring-4 ring-teal-50 md:h-20 md:w-20">
 						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-7 w-7"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
 					</div>
-					<p class="mt-3 text-xs font-semibold leading-tight text-slate-800 md:text-sm">Poli</p>
+					<p class="mt-3 text-sm font-semibold leading-tight text-slate-800">Poli</p>
 				</div>
 				<div class="flex flex-col items-center text-center">
-					<div class="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-teal-600 shadow-md shadow-teal-100 ring-4 ring-teal-50 md:h-20 md:w-20">
+					<div class="flex h-14 w-14 items-center justify-center rounded-full bg-teal-600 shadow-md shadow-teal-100 ring-4 ring-teal-50 md:h-20 md:w-20">
 						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-7 w-7"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
 					</div>
-					<p class="mt-3 text-xs font-semibold leading-tight text-slate-800 md:text-sm">Jadwal Dokter</p>
+					<p class="mt-3 text-sm font-semibold leading-tight text-slate-800">Jadwal Dokter</p>
 				</div>
 			</div>
 			<div class="mt-8 flex justify-center">

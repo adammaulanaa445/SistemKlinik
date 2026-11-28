@@ -26,12 +26,14 @@
 	});
 </script>
 
-<section class="bg-[#0f3d3e] px-4 py-12 text-center text-white md:py-14">
-	<h1 class="text-2xl font-bold tracking-tight md:text-3xl">Poli Kami</h1>
-	<p class="mx-auto mt-2 max-w-xl text-sm text-teal-100/90">Pilih poli sesuai kebutuhan kesehatan Anda</p>
+<section class="bg-[#0f3d3e] px-4 py-12 text-center text-white md:px-6 md:py-14">
+	<div class="mx-auto max-w-6xl">
+		<h1 class="text-3xl font-extrabold tracking-tight md:text-4xl">Poli Kami</h1>
+		<p class="mt-2 text-sm text-teal-100/90">Pilih poli sesuai kebutuhan kesehatan Anda</p>
+	</div>
 </section>
 
-<section class="mx-auto max-w-6xl px-4 py-8 md:py-10">
+<section class="mx-auto max-w-6xl px-4 pb-14 md:px-6">
 	{#if loading}
 		<div class="grid grid-cols-2 gap-4 md:grid-cols-4">
 			{#each Array(8) as _}
@@ -39,17 +41,18 @@
 			{/each}
 		</div>
 	{:else if polyclinics.length === 0}
-		<p class="rounded-2xl border border-dashed bg-white p-10 text-center text-sm text-slate-500">Belum ada data poli.</p>
+		<div class="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-10 text-center text-sm text-slate-500">
+			Belum ada data poli.
+		</div>
 	{:else}
 		<div class="grid grid-cols-2 gap-4 md:grid-cols-4">
 			{#each polyclinics as poli, i}
-				{@const meta = poliMeta[i % poliMeta.length]}
 				<a
 					href="/poli/{poli.id}"
 					class="group flex flex-col items-center rounded-2xl border border-slate-100 bg-white p-6 text-center shadow-sm transition hover:border-teal-200 hover:shadow-md"
 				>
-					<div class="flex h-14 w-14 items-center justify-center rounded-full text-2xl shadow-sm ring-1 {meta.bg} {meta.ring}">
-						{meta.emoji}
+					<div class="flex h-14 w-14 items-center justify-center rounded-full text-2xl shadow-sm ring-1 {poliMeta[i % poliMeta.length].bg} {poliMeta[i % poliMeta.length].ring}">
+						{poliMeta[i % poliMeta.length].emoji}
 					</div>
 					<h3 class="mt-3 text-sm font-bold text-slate-800 group-hover:text-teal-700">{poli.name}</h3>
 					<p class="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">{poli.description ?? 'Layanan poli spesialis'}</p>
@@ -62,8 +65,9 @@
 		</div>
 	{/if}
 
-	<!-- Fallback: ensure 8 visual spots if API returns fewer (show placeholders) -->
-	{#if !loading && polyclinics.length > 0 && polyclinics.length < 8}
-		<p class="mt-4 text-center text-xs text-slate-400">Menampilkan {polyclinics.length} poli tersedia</p>
+	{#if !loading && polyclinics.length > 0}
+		<p class="mt-4 text-center text-xs text-slate-400">
+			Menampilkan {polyclinics.length} poli tersedia
+		</p>
 	{/if}
 </section>

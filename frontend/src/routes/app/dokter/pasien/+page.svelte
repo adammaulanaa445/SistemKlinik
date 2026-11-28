@@ -41,22 +41,24 @@
 
 <div class="mx-auto max-w-5xl">
 	<h1 class="text-xl font-bold text-slate-800">Data Pasien</h1>
-	<p class="mb-5 text-sm text-slate-500">Cari pasien berdasarkan nama, email, atau NIK.</p>
+	<p class="mb-5 text-sm text-slate-500">Direktori data &amp; riwayat alergi pasien.</p>
 
-	<form onsubmit={onSearchSubmit} class="mb-4 flex gap-2">
-		<div class="relative flex-1">
-			<span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><circle cx="11" cy="11" r="7"/><path d="M20 20L16 16"/></svg>
-			</span>
-			<input
-				bind:value={search}
-				oninput={onSearchInput}
-				placeholder="Cari nama, email, atau NIK..."
-				class="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-9 pr-4 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100"
-			/>
+	<div class="mb-4 rounded-xl border bg-white p-4 shadow-sm">
+		<div class="flex flex-wrap items-center gap-2">
+			<div class="relative flex-1">
+				<span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><circle cx="11" cy="11" r="7"/><path d="M20 20L16 16"/></svg>
+				</span>
+				<input
+					bind:value={search}
+					oninput={onSearchInput}
+					placeholder="Cari nama, email, atau NIK..."
+					class="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-9 pr-4 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100"
+				/>
+			</div>
+			<button type="button" onclick={() => { search = ''; fetchPatients(''); }} class="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">Reset</button>
 		</div>
-		<button type="submit" class="rounded-2xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700">Cari</button>
-	</form>
+	</div>
 
 	{#if loading}
 		<div class="rounded-2xl border bg-white p-8 text-center shadow-sm">
@@ -78,7 +80,8 @@
 							<th class="px-4 py-3">Pasien</th>
 							<th class="px-4 py-3">NIK</th>
 							<th class="px-4 py-3">Kontak</th>
-							<th class="px-4 py-3 text-right">Aksi</th>
+							<th class="px-4 py-3">Alergi</th>
+							<th class="px-4 py-3 text-right">Rekam Medis</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y divide-slate-100">
@@ -100,8 +103,15 @@
 									<p class="text-xs text-slate-600">{p.phone ?? '-'}</p>
 									<p class="max-w-[220px] truncate text-xs text-slate-400">{p.address ?? '-'}</p>
 								</td>
+								<td class="px-4 py-3">
+									{#if p.allergies}
+										<span class="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs font-medium text-red-700">⚠️ {p.allergies}</span>
+									{:else}
+										<span class="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-700">✅ Tidak ada riwayat alergi tercatat</span>
+									{/if}
+								</td>
 								<td class="px-4 py-3 text-right">
-									<a href="/app/dokter/rekam-medis?patient_id={p.id}" class="inline-flex rounded-full bg-teal-50 px-3 py-1.5 text-xs font-medium text-teal-700 ring-1 ring-teal-200 hover:bg-teal-100">Rekam Medis</a>
+									<a href="/app/dokter/rekam-medis?patient_id={p.id}" class="inline-flex rounded-full bg-teal-50 px-3 py-1.5 text-xs font-medium text-teal-700 ring-1 ring-teal-200 hover:bg-teal-100">Lihat</a>
 								</td>
 							</tr>
 						{/each}
