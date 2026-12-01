@@ -10,7 +10,15 @@ class Patient extends Model
     use HasFactory;
 
     protected $fillable = [
-        'user_id', 'nik', 'gender', 'birth_date', 'phone', 'address', 'insurance_type', 'bpjs_number',
+        'user_id',
+        'nik',
+        'gender',
+        'birth_date',
+        'phone',
+        'address',
+        'insurance_type',
+        'bpjs_number',
+        'allergies',
     ];
 
     protected function casts(): array

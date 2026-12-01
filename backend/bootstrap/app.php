@@ -71,6 +71,15 @@ return Application::configure(basePath: dirname(__DIR__))
 
             report($e);
 
+            if (config('app.debug')) {
+                return response()->json([
+                    'message' => $e->getMessage(),
+                    'exception' => get_class($e),
+                    'file' => $e->getFile(),
+                    'line' => $e->getLine(),
+                ], 500);
+            }
+
             return response()->json(['message' => 'Terjadi kesalahan pada server.'], 500);
         });
     })->create();

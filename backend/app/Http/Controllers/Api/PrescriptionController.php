@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\InvoiceMail;
 use App\Models\Medicine;
 use App\Models\Prescription;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 class PrescriptionController extends Controller
 {
@@ -19,7 +21,7 @@ class PrescriptionController extends Controller
     // GET /api/prescriptions?status=menunggu — daftar resep masuk
     public function index(Request $request)
     {
-        $query = Prescription::with($this->relations)->orderBy('id');
+        $query = Prescription::with($this->relations)->orderByDesc('id');
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -62,12 +64,10 @@ class PrescriptionController extends Controller
         }
 
         $shortages = DB::transaction(function () use ($prescription) {
-            // Jumlahkan kebutuhan per obat (jaga-jaga kalau obat yang sama muncul 2x)
             $needed = $prescription->items
                 ->groupBy('medicine_id')
                 ->map(fn ($group) => $group->sum('quantity'));
 
-            // Kunci baris obat supaya stok tidak bentrok dengan proses lain
             $medicines = Medicine::whereIn('id', $needed->keys())
                 ->lockForUpdate()
                 ->get()
@@ -85,7 +85,6 @@ class PrescriptionController extends Controller
                 }
             }
 
-            // Ada yang kurang: jangan kurangi stok apa pun
             if (! empty($shortages)) {
                 return $shortages;
             }
@@ -135,44 +134,57 @@ class PrescriptionController extends Controller
         ]);
     }
 
-    // PATCH /api/prescriptions/{id}/complete — obat diserahkan ke pasien
-    public function complete($id)
+    // PATCH /api/prescriptions/{id}/complete — obat diserahkan ke pasien & buat tagihan untuk petugas
+    public function complete(Request $request, $id)
     {
-        $prescription = Prescription::with('medicalRecord.visit')->find($id);
+        $prescription = Prescription::with('medicalRecord.visit.patient')->find($id);
 
         if (! $prescription) {
             return response()->json(['message' => 'Resep tidak ditemukan'], 404);
         }
 
+        if ($prescription->status === 'selesai') {
+            return response()->json([
+                'message' => 'Resep sudah selesai diserahkan',
+                'data'    => $prescription->fresh($this->relations),
+            ], 200);
+        }
+
         if ($prescription->status !== 'diproses') {
             return response()->json([
-                'message' => 'Resep harus diproses terlebih dahulu',
+                'message' => "Resep berstatus '{$prescription->status}' harus diproses terlebih dahulu",
             ], 422);
         }
 
-        $prescription->update(['status' => 'selesai']);
+        DB::transaction(function () use ($prescription, $request) {
+            $prescription->update(['status' => 'selesai']);
 
-        $visit = $prescription->medicalRecord->visit;
-        $payment = app(\App\Services\BillingService::class)->createForVisit($visit);
+            $visit = $prescription->medicalRecord?->visit;
+            if ($visit) {
+                $payment = app(\App\Services\BillingService::class)->createForVisit($visit);
 
-        if ($payment && $visit->patient->insurance_type === 'umum' && empty($payment->invoice_path)) {
-            $path = app(\App\Services\InvoiceService::class)->generateForPayment($payment);
-            $log = app(\App\Services\NotificationService::class)->queueWhatsApp('pasien', $visit->patient->id, 'invoice_created', [
-                'phone' => $visit->patient->phone,
-                'message' => "Invoice {$payment->invoice_number} telah terbit. Total: Rp " . number_format($payment->amount, 0, ',', '.') . ". Unduh: " . url('storage/' . $path),
-            ]);
-            app(\App\Services\NotificationService::class)->sendQueued($log);
-        }
+                if ($payment && $visit->patient && $visit->patient->insurance_type === 'umum' && empty($payment->invoice_path)) {
+                    $path = app(\App\Services\InvoiceService::class)->generateForPayment($payment);
+                    $log = app(\App\Services\NotificationService::class)->queueWhatsApp('pasien', $visit->patient->id, 'invoice_created', [
+                        'phone'   => $visit->patient->phone,
+                        'message' => "Invoice {$payment->invoice_number} telah terbit. Total: Rp " . number_format($payment->amount, 0, ',', '.') . ". Unduh: " . url('storage/' . $path),
+                    ]);
+                    app(\App\Services\NotificationService::class)->sendQueued($log);
+                    if ($visit->patient->user?->email) {
+                        Mail::to($visit->patient->user->email)->send(new InvoiceMail($payment));
+                    }
+                }
+            }
 
-        app(\App\Services\ActivityLogger::class)->log($request ?? request(), 'complete', 'prescription', 'Menyelesaikan resep', $prescription);
+            app(\App\Services\ActivityLogger::class)->log($request->user(), 'complete', 'prescription', 'Menyelesaikan resep', $prescription);
+        });
 
         return response()->json([
-            'message' => 'Obat sudah diserahkan, resep selesai',
+            'message' => 'Obat sudah diserahkan, resep selesai dan siap diproses di kasir/petugas',
             'data'    => $prescription->fresh($this->relations),
         ]);
     }
 
-    // Cek obat mana yang stoknya kurang (tanpa mengubah data)
     private function findShortages(Prescription $prescription): array
     {
         $shortages = [];

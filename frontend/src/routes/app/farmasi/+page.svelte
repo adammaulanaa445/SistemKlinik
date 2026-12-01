@@ -8,6 +8,8 @@
 	let loading = $state(true);
 	let activeTab = $state('menunggu');
 	let working = $state(null);
+	let feedback = $state('');
+	let errorMsg = $state('');
 
 	const tabs = [
 		{ key: 'menunggu', label: 'Menunggu' },
@@ -22,10 +24,11 @@
 		loading = false;
 	});
 
-	async function loadAll() {
+	async function loadAll(tab = activeTab) {
+		errorMsg = '';
 		const [s, p] = await Promise.all([
 			api.get('/dashboard/pharmacy'),
-			api.get(`/prescriptions?status=${activeTab}`)
+			api.get(`/prescriptions?status=${tab}`)
 		]);
 		summary = s.data;
 		prescriptions = p.data;
@@ -33,17 +36,26 @@
 
 	async function gantiTab(tab) {
 		activeTab = tab;
+		feedback = '';
+		errorMsg = '';
 		const res = await api.get(`/prescriptions?status=${tab}`);
 		prescriptions = res.data;
 	}
 
 	async function proses(id) {
 		working = id;
+		feedback = '';
+		errorMsg = '';
 		try {
 			await api.patch(`/prescriptions/${id}/process`, {});
-			await gantiTab(activeTab);
+			feedback = 'Resep mulai diproses dan stok obat telah diperbarui.';
+			await loadAll(activeTab);
 		} catch (err) {
-			alert(err.message + (err.shortages ? '\n' + err.shortages.map(s => `${s.medicine}: butuh ${s.needed}, tersedia ${s.available}`).join('\n') : ''));
+			errorMsg =
+				err.message +
+				(err.shortages
+					? '\n' + err.shortages.map((s) => `${s.medicine}: butuh ${s.needed}, tersedia ${s.available}`).join('\n')
+					: '');
 		} finally {
 			working = null;
 		}
@@ -51,9 +63,14 @@
 
 	async function tunda(id) {
 		working = id;
+		feedback = '';
+		errorMsg = '';
 		try {
 			await api.patch(`/prescriptions/${id}/hold`, {});
-			await gantiTab(activeTab);
+			feedback = 'Resep ditandai tertunda.';
+			await loadAll(activeTab);
+		} catch (err) {
+			errorMsg = err?.message || 'Gagal menunda resep.';
 		} finally {
 			working = null;
 		}
@@ -61,9 +78,15 @@
 
 	async function selesaikan(id) {
 		working = id;
+		feedback = '';
+		errorMsg = '';
 		try {
-			await api.patch(`/prescriptions/${id}/complete`, {});
-			await gantiTab(activeTab);
+			const res = await api.patch(`/prescriptions/${id}/complete`, {});
+			feedback = res?.message || 'Obat telah diserahkan. Resep masuk ke tab Selesai dan siap dibayar di Petugas.';
+			activeTab = 'selesai';
+			await loadAll('selesai');
+		} catch (err) {
+			errorMsg = err?.message || 'Gagal menyerahkan obat.';
 		} finally {
 			working = null;
 		}
@@ -95,9 +118,21 @@
 		</div>
 	</div>
 
-	{#if summary.stok_menipis.length > 0}
+	{#if summary.stok_menipis?.length > 0}
 		<div class="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
 			Stok menipis: {summary.stok_menipis.map((m) => `${m.name} (${m.stock} ${m.unit})`).join(', ')}
+		</div>
+	{/if}
+
+	{#if feedback}
+		<div class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+			{feedback}
+		</div>
+	{/if}
+
+	{#if errorMsg}
+		<div class="mt-4 whitespace-pre-line rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+			{errorMsg}
 		</div>
 	{/if}
 
@@ -129,7 +164,7 @@
 							{resep.medical_record.visit.doctor.user.name}
 						</p>
 					</div>
-					<div class="flex gap-2">
+					<div class="flex items-center gap-2">
 						{#if resep.status === 'menunggu'}
 							<button
 								onclick={() => tunda(resep.id)}
@@ -159,8 +194,12 @@
 								disabled={working === resep.id}
 								class="rounded-lg bg-teal-600 px-3 py-1.5 text-sm text-white hover:bg-teal-700 disabled:opacity-50"
 							>
-								Serahkan Obat
+								{working === resep.id ? 'Menyerahkan...' : 'Serahkan Obat'}
 							</button>
+						{:else if resep.status === 'selesai'}
+							<span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-700">
+								Selesai &bull; Siap Bayar di Petugas
+							</span>
 						{/if}
 					</div>
 				</div>
@@ -172,4 +211,4 @@
 			</div>
 		{/each}
 	</div>
-{/if}    
+{/if}

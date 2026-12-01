@@ -1,281 +1,299 @@
 <script>
-	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api.js';
 	import { requireRole } from '$lib/auth.svelte.js';
 
-	const visitId = page.params.visitId;
-
-	let queue = $state(null);
-	let history = $state([]);
-	let medicines = $state([]);
 	let loading = $state(true);
+	let actionId = $state(null);
+	let payingId = $state(null);
 	let error = $state('');
-	let working = $state(false);
+	let feedback = $state('');
+	let queues = $state([]);
+	let payments = $state([]);
+	let methods = $state({});
 
-	let form = $state({
-		examination_result: '',
-		diagnosis: '',
-		treatment: '',
-		notes: '',
-		decision: 'selesai',
-		rujukan_poli: '',
-		rujukan_rs: '',
-		alasan: ''
-	});
-	let resepItems = $state([]);
+	const formatRupiah = (val) =>
+		new Intl.NumberFormat('id-ID', {
+			style: 'currency',
+			currency: 'IDR',
+			minimumFractionDigits: 0
+		}).format(Number(val) || 0);
 
-	onMount(async () => {
-		if (!requireRole('dokter')) return;
+	async function loadData() {
+		error = '';
 		try {
-			await loadQueue();
-			if (queue) {
-				const [h, m] = await Promise.all([
-					api.get(`/patients/${queue.visit.patient_id}/medical-records`),
-					api.get('/medicines')
-				]);
-				history = h.data;
-				medicines = m.data;
+			const [qRes, pRes] = await Promise.all([
+				api.get('/queues/today'),
+				api.get('/payments')
+			]);
+			queues = Array.isArray(qRes?.data) ? qRes.data : Array.isArray(qRes) ? qRes : [];
+			const list = Array.isArray(pRes?.data) ? pRes.data : Array.isArray(pRes) ? pRes : [];
+			payments = list;
+
+			const nextMethods = { ...methods };
+			for (const p of list) {
+				if (!nextMethods[p.id]) nextMethods[p.id] = 'tunai';
 			}
+			methods = nextMethods;
+		} catch (err) {
+			error = err?.message || 'Gagal memuat data antrian dan pembayaran.';
 		} finally {
 			loading = false;
 		}
-	});
-
-	async function loadQueue() {
-		const res = await api.get('/queues/today');
-		queue = res.data.find((q) => String(q.visit_id) === String(visitId)) ?? null;
 	}
 
-	async function mulaiPeriksa() {
+	async function handleCall(item) {
+		feedback = '';
 		error = '';
-		working = true;
+		actionId = item.id;
 		try {
-			await api.patch(`/queues/${queue.id}/start`, {});
-			await loadQueue();
+			await api.patch(`/queues/${item.id}/call`);
+			feedback = `Pasien ${item.visit?.patient?.user?.name ?? item.patient_name ?? ''} (No. ${item.queue_number}) telah dipanggil.`;
+			await loadData();
 		} catch (err) {
-			error = err.message || 'Gagal memulai pemeriksaan';
+			error = err?.message || 'Gagal memanggil pasien.';
 		} finally {
-			working = false;
+			actionId = null;
 		}
 	}
 
-	function tambahObat() {
-		resepItems = [...resepItems, { medicine_id: medicines[0]?.id, quantity: 1, dosage: '' }];
-	}
-
-	function hapusObat(i) {
-		resepItems = resepItems.filter((_, idx) => idx !== i);
-	}
-
-	async function simpan(e) {
-		e.preventDefault();
+	async function handlePay(payment) {
+		feedback = '';
 		error = '';
-		working = true;
+		payingId = payment.id;
+		const method = methods[payment.id] || 'tunai';
 
 		try {
-			const referralData = form.alasan ? {
-				doctor_id: queue?.visit?.patient?.doctor_id ?? 0,
-				patient_id: queue?.visit?.patient_id ?? 0,
-				source_poli_id: queue?.visit?.polyclinic?.id ?? null,
-				destination_poli_id: form.rujukan_poli ? form.rujukan_poli === 'penyakit_dalam' ? 1 : form.rujukan_poli === 'anak' ? 2 : form.rujukan_poli === 'bedah' ? 3 : 4 : null,
-				reason: form.alasan,
-				notes: form.rujukan_rs ? 'Saran RS: ' + form.rujukan_rs : undefined
-			} : undefined;
+			if (method === 'tunai') {
+				await api.patch(`/payments/${payment.id}/pay`, { method: 'tunai' });
+				feedback = `Pembayaran ${payment.invoice_number ?? payment.payment_code ?? ''} (TUNAI) berhasil dicatat sebagai lunas.`;
+				await loadData();
+				payingId = null;
+				return;
+			}
 
-			await api.post('/medical-records', {
-				visit_id: visitId,
-				examination_result: form.examination_result,
-				diagnosis: form.diagnosis,
-				treatment: form.treatment,
-				notes: form.notes,
-				prescription_items: resepItems.length ? resepItems : undefined,
-				...(referralData ? { referral: referralData } : {})
+			if (typeof window === 'undefined' || !window.snap) {
+				throw new Error('Midtrans Snap belum termuat. Cek PUBLIC_MIDTRANS_CLIENT_KEY dan koneksi skrip Snap.');
+			}
+
+			const tokenRes = await api.post(`/payments/${payment.id}/snap-token`, { method });
+			const snapToken = tokenRes?.snap_token;
+			const orderId = tokenRes?.order_id;
+
+			if (!snapToken) {
+				throw new Error('Snap token tidak diterima dari server.');
+			}
+
+			window.snap.pay(snapToken, {
+				onSuccess: async () => {
+					await api.patch(`/payments/${payment.id}/midtrans-confirm`, {
+						method,
+						order_id: orderId
+					});
+					feedback = `Pembayaran ${payment.invoice_number ?? ''} via ${method.toUpperCase()} berhasil dan status sudah lunas.`;
+					await loadData();
+					payingId = null;
+				},
+				onPending: async () => {
+					feedback = `Transaksi ${payment.invoice_number ?? ''} (${method.toUpperCase()}) menunggu penyelesaian pembayaran di Midtrans.`;
+					payingId = null;
+				},
+				onError: () => {
+					error = `Pembayaran ${method.toUpperCase()} melalui Midtrans gagal diproses.`;
+					payingId = null;
+				},
+				onClose: () => {
+					feedback = 'Popup pembayaran Midtrans ditutup sebelum selesai.';
+					payingId = null;
+				}
 			});
-			goto('/app/dokter');
 		} catch (err) {
-			error = err.message || 'Gagal menyimpan';
-		} finally {
-			working = false;
+			error = err?.message || 'Gagal memproses pembayaran.';
+			payingId = null;
 		}
 	}
+
+	onMount(async () => {
+		if (!requireRole('petugas', 'admin')) return;
+		await loadData();
+	});
 </script>
 
-<h1 class="mb-6 text-xl font-bold text-gray-800">Pemeriksaan Pasien</h1>
-
-{#if loading}
-	<p class="text-sm text-gray-500">Memuat...</p>
-{:else if !queue}
-	<p class="text-sm text-gray-500">Antrian tidak ditemukan atau bukan milik Anda.</p>
-{:else}
-	<div class="max-w-2xl space-y-4">
-		<div class="rounded-xl border bg-white p-5 shadow-sm">
-			<p class="font-medium text-gray-800">{queue.queue_number} &middot; {queue.visit.patient.user.name}</p>
-			<p class="mt-1 text-sm text-gray-500">Keluhan: {queue.visit.complaint}</p>
+<div class="space-y-6">
+	<div class="flex flex-wrap items-center justify-between gap-4">
+		<div>
+			<h1 class="text-2xl font-bold text-slate-900">Dashboard Petugas</h1>
+			<p class="mt-1 text-sm text-slate-500">Kelola antrian, pendaftaran pasien, dan pembayaran klinik hari ini.</p>
 		</div>
+		<div class="flex flex-wrap gap-2">
+			<a
+				href="/app/petugas/pendaftaran"
+				class="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-700"
+			>
+				+ Pendaftaran Pasien
+			</a>
+			<a
+				href="/app/petugas/cari-pasien"
+				class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+			>
+				Cari Pasien
+			</a>
+		</div>
+	</div>
 
-		<!-- Kartu 1: Profil Pasien -->
-		<div class="rounded-xl border bg-white p-5 shadow-sm">
-			<h2 class="mb-3 text-sm font-semibold text-gray-700">Profil Pasien</h2>
-			<div class="grid grid-cols-2 gap-4">
-				<div>
-					<p class="text-sm text-gray-500">Nama</p>
-					<p class="font-medium text-slate-800">{queue.visit.patient.user.name}</p>
-				</div>
-				<div>
-					<p class="text-sm text-gray-500">NIK</p>
-					<p class="font-medium text-slate-800">{queue.visit.patient.nik}</p>
-				</div>
-				<div>
-					<p class="text-sm text-gray-500">Poli</p>
-					<p class="font-medium text-slate-800">{queue.visit.polyclinic.name}</p>
-				</div>
-				<div>
-					<p class="text-sm text-gray-500">Dokter</p>
-					<p class="font-medium text-slate-800">{queue.visit.doctor.user.name}</p>
-				</div>
-			</div>
-			<p class="mt-3 text-xs text-gray-500">
-				{(queue.visit.patient.birth_date ?? '').slice(0,10) ?? '—'} &middot; {queue.visit.patient.gender}
+	<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+		<div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+			<p class="text-xs font-medium text-slate-500">Total Antrian Hari Ini</p>
+			<p class="mt-1 text-2xl font-bold text-teal-700">{loading ? '...' : queues.length}</p>
+		</div>
+		<div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+			<p class="text-xs font-medium text-slate-500">Tagihan Belum Bayar</p>
+			<p class="mt-1 text-2xl font-bold text-amber-600">
+				{loading ? '...' : payments.filter((p) => p.status !== 'lunas').length}
 			</p>
 		</div>
-
-		<!-- Kartu 2: Allergy Alert -->
-		<div class="rounded-xl border bg-white p-5 shadow-sm">
-			<h2 class="mb-3 text-sm font-semibold text-gray-700">Allergy Alert</h2>
-			{#if queue.visit.patient.allergies}
-				<div class="rounded-lg bg-red-50 border-l-4 border-red-600 p-3 text-red-800">
-					<p class="text-sm font-medium">⚠️ PERINGATAN ALERGI PASIEN: {queue.visit.patient.allergies}</p>
-					<button type="button" class="mt-2 text-xs font-medium text-red-600 hover:underline">
-						+ Tambah / Edit Alergi
-					</button>
-				</div>
-			{:else}
-				<span class="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-700">
-					✅ Tidak ada riwayat alergi tercatat
-				</span>
-			{/if}
+		<div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+			<p class="text-xs font-medium text-slate-500">Status Sistem</p>
+			<p class="mt-1 text-sm font-semibold text-emerald-600">Aktif</p>
 		</div>
-
-		<!-- Kartu 3: Hasil Pemeriksaan (termasuk Tanda Vital) -->
-		<div class="rounded-xl border bg-white p-5 shadow-sm">
-			<h2 class="mb-3 text-sm font-semibold text-gray-700">Hasil Pemeriksaan</h2>
-			<div class="grid grid-cols-4 gap-3">
-				<div>
-					<label class="mb-1 block text-xs font-medium text-gray-600">TD (mmHg)</label>
-					<input type="text" placeholder="120/80" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-				</div>
-				<div>
-					<label class="mb-1 block text-xs font-medium text-gray-600">Suhu (°C)</label>
-					<input type="text" placeholder="36.5" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-				</div>
-				<div>
-					<label class="mb-1 block text-xs font-medium text-gray-600">Nadi (bpm)</label>
-					<input type="text" placeholder="72" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-				</div>
-				<div>
-					<label class="mb-1 block text-xs font-medium text-gray-600">BB (kg)</label>
-					<input type="text" placeholder="60" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-				</div>
-			</div>
-			<div class="mt-3 space-y-3">
-				<div>
-					<label class="mb-1 block text-sm" for="examination_result">Hasil Pemeriksaan</label>
-					<textarea id="examination_result" bind:value={form.examination_result} required rows="3" class="w-full rounded-lg border px-3 py-2"></textarea>
-				</div>
-				<div>
-					<label class="mb-1 block text-sm" for="diagnosis">Diagnosis (ICD-10)</label>
-					<textarea id="diagnosis" bind:value={form.diagnosis} required rows="3" class="w-full rounded-lg border px-3 py-2"></textarea>
-				</div>
-				<div>
-					<label class="mb-1 block text-sm" for="treatment">Tindakan (pilih)</label>
-					<select id="treatment" bind:value={form.treatment} class="w-full rounded-lg border px-3 py-2">
-						<option value="">Pilih tindakan</option>
-						<option value="konsultasi">Konsultasi Umum</option>
-						<option value="nebulizer">Nebulizer</option>
-						<option value="perawatan_luka">Perawatan Luka</option>
-						<option value="cek_gula">Cek Gula Darah</option>
-					</select>
-				</div>
-			</div>
-		</div>
-
-		<!-- Kartu 4: Resep Obat -->
-		<div class="rounded-xl border bg-white p-5 shadow-sm">
-			<h2 class="mb-3 text-sm font-semibold text-gray-700">Resep Obat</h2>
-			<div class="mb-2 flex items-center justify-between">
-				<p class="text-sm font-medium">Resep Obat</p>
-				<button type="button" onclick={tambahObat} class="text-sm text-teal-700 hover:underline">
-					+ Tambah Obat
-				</button>
-			</div>
-			{#each resepItems as item, i}
-				<div class="mb-2 flex gap-2">
-					<select bind:value={item.medicine_id} class="flex-1 rounded-lg border px-2 py-1.5 text-sm">
-						{#each medicines as med}
-							<option value={med.id}>{med.name} — Stok: {med.stock}</option>
-						{/each}
-					</select>
-					<input type="number" bind:value={item.quantity} min="1" class="w-16 rounded-lg border px-2 py-1.5 text-sm" />
-					<input bind:value={item.dosage} placeholder="Dosis" class="flex-1 rounded-lg border px-2 py-1.5 text-sm" />
-					<button type="button" onclick={() => hapusObat(i)} class="text-red-500">&times;</button>
-				</div>
-			{/each}
-		</div>
-
-		<!-- Kartu 5: Tindak Lanjut / Keputusan Akhir -->
-		<div class="rounded-xl border bg-white p-5 shadow-sm">
-			<h2 class="mb-3 text-sm font-semibold text-gray-700">Tindak Lanjut / Keputusan Akhir</h2>
-			<div class="grid grid-cols-2 gap-3">
-				<label class="flex items-center gap-2 rounded-lg border border-teal-200 p-3 cursor-pointer hover:bg-teal-50">
-					<input type="radio" name="decision" value="selesai" bind:group={form.decision} class="rounded border-teal-300 text-teal-600" />
-					<span class="text-sm font-medium">Selesai / Rawat Jalan</span>
-				</label>
-				<label class="flex items-center gap-2 rounded-lg border border-amber-200 p-3 cursor-pointer hover:bg-amber-50">
-					<input type="radio" name="decision" value="rujukan" bind:group={form.decision} class="rounded border-amber-300 text-amber-600" />
-					<span class="text-sm font-medium">Rujuk ke RS Lain</span>
-				</label>
-			</div>
-			{#if form.decision === 'rujukan'}
-				<div class="mt-3 space-y-3 rounded-lg bg-amber-50 p-4 ring-1 ring-amber-200">
-					<p class="text-sm font-medium text-amber-800">Form Rujukan</p>
-					<div>
-						<label class="mb-1 block text-xs font-medium text-amber-700">Poli Spesialis Tujuan</label>
-						<select bind:value={form.rujukan_poli} class="w-full rounded-lg border border-amber-300 px-3 py-2 text-sm">
-							<option value="">Pilih poli</option>
-							<option value="penyakit_dalam">Poli Penyakit Dalam</option>
-							<option value="anak">Poli Anak</option>
-							<option value="bedah">Poli Bedah</option>
-							<option value="kandungan">Poli Kandungan</option>
-							<option value="igd">IGD</option>
-						</select>
-					</div>
-					<div>
-						<label class="mb-1 block text-xs font-medium text-amber-700">Rumah Sakit Tujuan (opsional)</label>
-						<input type="text" bind:value={form.rujukan_rs} placeholder="Saran dokter, finalisasi petugas" class="w-full rounded-lg border border-amber-300 px-3 py-2 text-sm" />
-					</div>
-					<div>
-						<label class="mb-1 block text-sm" for="alasan">Alasan Medis / Indikasi Rujukan <span class="text-red-500">*</span></label>
-						<textarea id="alasan" bind:value={form.alasan} required rows="3" class="w-full rounded-lg border px-3 py-2"></textarea>
-					</div>
-					<div class="rounded-lg bg-white p-3 ring-1 ring-amber-200">
-						<p class="text-xs font-medium text-amber-700">Ringkasan Rujukan (otomatis)</p>
-						<p class="text-sm text-amber-900">{form.alasan}</p>
-					</div>
-				</div>
-			{/if}
-		</div>
-
-		{#if error}<p class="text-sm text-red-600">{error}</p>{/if}
-
-		<button
-			type="submit"
-			onclick={simpan}
-			disabled={working}
-			class="w-full rounded-lg bg-teal-600 py-2.5 text-white hover:bg-teal-700 disabled:opacity-50"
-		>
-			{working ? 'Menyimpan...' : 'Simpan Rekam Medis'}
-		</button>
 	</div>
-{/if}
+
+	{#if feedback}
+		<div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+			{feedback}
+		</div>
+	{/if}
+
+	{#if error}
+		<div class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+			{error}
+		</div>
+	{/if}
+
+	<!-- Antrian Hari Ini -->
+	<div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+		<div class="mb-4 flex items-center justify-between">
+			<h2 class="text-base font-semibold text-slate-800">Antrian Hari Ini</h2>
+			<a href="/app/petugas/pasien" class="text-sm font-medium text-teal-700 hover:underline">
+				Lihat Semua Pasien
+			</a>
+		</div>
+
+		{#if loading}
+			<p class="text-sm text-slate-500">Memuat data antrian...</p>
+		{:else if queues.length === 0}
+			<p class="text-sm text-slate-500">Belum ada antrian terdaftar untuk hari ini.</p>
+		{:else}
+			<div class="overflow-x-auto">
+				<table class="w-full text-left text-sm">
+					<thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
+						<tr>
+							<th class="py-2.5 pr-4">No. Antrian</th>
+							<th class="py-2.5 pr-4">Nama Pasien</th>
+							<th class="py-2.5 pr-4">Poli</th>
+							<th class="py-2.5 pr-4">Status</th>
+							<th class="py-2.5 text-right">Aksi</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-slate-100">
+						{#each queues as item}
+							<tr>
+								<td class="py-3 pr-4 font-semibold text-teal-700">{item.queue_number ?? '-'}</td>
+								<td class="py-3 pr-4 text-slate-800">{item.visit?.patient?.user?.name ?? item.patient_name ?? '-'}</td>
+								<td class="py-3 pr-4 text-slate-600">{item.visit?.polyclinic?.name ?? item.polyclinic_name ?? '-'}</td>
+								<td class="py-3 pr-4 text-slate-700">{item.status ?? 'menunggu'}</td>
+								<td class="py-3 text-right">
+									{#if (item.status ?? 'menunggu') === 'menunggu'}
+										<button
+											type="button"
+											disabled={actionId === item.id}
+											onclick={() => handleCall(item)}
+											class="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-700 disabled:opacity-50"
+										>
+											{actionId === item.id ? 'Memanggil...' : 'Panggil'}
+										</button>
+									{:else}
+										<span class="text-xs text-slate-400">-</span>
+									{/if}
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{/if}
+	</div>
+
+	<!-- Pembayaran & Pengambilan Obat -->
+	<div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+		<div class="mb-4 flex items-center justify-between">
+			<h2 class="text-base font-semibold text-slate-800">Pembayaran &amp; Pengambilan Obat</h2>
+		</div>
+
+		{#if loading}
+			<p class="text-sm text-slate-500">Memuat data pembayaran...</p>
+		{:else if payments.length === 0}
+			<p class="text-sm text-slate-500">Belum ada tagihan yang siap dibayar.</p>
+		{:else}
+			<div class="overflow-x-auto">
+				<table class="w-full text-left text-sm">
+					<thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
+						<tr>
+							<th class="py-2.5 pr-4">Invoice</th>
+							<th class="py-2.5 pr-4">Nama Pasien</th>
+							<th class="py-2.5 pr-4">Poli</th>
+							<th class="py-2.5 pr-4">Total</th>
+							<th class="py-2.5 pr-4">Status</th>
+							<th class="py-2.5 text-right">Pembayaran</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-slate-100">
+						{#each payments as pay}
+							<tr>
+								<td class="py-3 pr-4 font-medium text-slate-800">{pay.invoice_number ?? pay.payment_code ?? `#${pay.id}`}</td>
+								<td class="py-3 pr-4 text-slate-800">{pay.visit?.patient?.user?.name ?? '-'}</td>
+								<td class="py-3 pr-4 text-slate-600">{pay.visit?.polyclinic?.name ?? '-'}</td>
+								<td class="py-3 pr-4 font-semibold text-slate-900">{formatRupiah(pay.amount)}</td>
+								<td class="py-3 pr-4">
+									{#if pay.status === 'lunas'}
+										<span class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700">
+											Lunas ({pay.method ?? '-'})
+										</span>
+									{:else}
+										<span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800">
+											Belum Bayar
+										</span>
+									{/if}
+								</td>
+								<td class="py-3 text-right">
+									{#if pay.status !== 'lunas'}
+										<div class="inline-flex items-center justify-end gap-2">
+											<select
+												bind:value={methods[pay.id]}
+												class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-700"
+											>
+												<option value="tunai">Tunai</option>
+												<option value="transfer">Transfer</option>
+												<option value="qris">QRIS</option>
+											</select>
+											<button
+												type="button"
+												disabled={payingId === pay.id}
+												onclick={() => handlePay(pay)}
+												class="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-700 disabled:opacity-50"
+											>
+												{payingId === pay.id ? 'Memproses...' : 'Bayar'}
+											</button>
+										</div>
+									{:else}
+										<span class="text-xs text-slate-400">Selesai</span>
+									{/if}
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{/if}
+	</div>
+</div>

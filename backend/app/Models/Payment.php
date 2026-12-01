@@ -24,4 +24,14 @@ class Payment extends Model
     {
         return $this->belongsTo(Visit::class);
     }
+
+    public function medicalRecord()
+    {
+        return $this->belongsTo(MedicalRecord::class);
+    }
+
+    public function prescription()
+    {
+        return $this->belongsTo(Prescription::class);
+    }
 }

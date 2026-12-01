@@ -4,6 +4,14 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
+		<script
+			src="%sveltekit.env.PUBLIC_MIDTRANS_IS_PRODUCTION%"
+			data-client-key="%sveltekit.env.PUBLIC_MIDTRANS_CLIENT_KEY%"
+		></script>
+		<script
+			src="https://app.sandbox.midtrans.com/snap/snap.js"
+			data-client-key="%sveltekit.env.PUBLIC_MIDTRANS_CLIENT_KEY%"
+		></script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

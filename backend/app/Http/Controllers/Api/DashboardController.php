@@ -76,18 +76,18 @@ class DashboardController extends Controller
 
         return response()->json([
             'data' => [
-                'total_pasien'          => Patient::count(),
-                'total_dokter'          => Doctor::count(),
-                'kunjungan_hari_ini'    => (clone $visitsToday)->count(),
-                'antrian_menunggu'      => Queue::whereHas('visit', fn ($q) => $q->whereDate('visit_date', $today))
-                                                ->where('status', 'menunggu')->count(),
+                            'total_pasien'          => Patient::count(),
+                            'total_dokter'          => Doctor::count(),
+                            'kunjungan_hari_ini'    => $visitsToday->count(),
+                            'antrian_menunggu'      => Queue::whereHas('visit', fn ($q) => $q->whereDate('visit_date', $today))
+                                ->where('status', 'menunggu')->count(),
                 'pendapatan_hari_ini'   => (float) Payment::where('status', 'lunas')
-                                                ->whereDate('paid_at', $today)
-                                                ->sum('amount'),
+                    ->whereDate('paid_at', $today)
+                    ->sum('amount'),
                 'pembayaran_tertunda'   => Payment::where('status', 'belum_bayar')->count(),
-                'kunjungan_per_poli_hari_ini' => (clone $visitsToday)
-                    ->join('polyclinics', 'visits.polyclinic_id', '=', 'polyclinics.id')
+                'kunjungan_per_poli_hari_ini' => Visit::join('polyclinics', 'visits.polyclinic_id', '=', 'polyclinics.id')
                     ->selectRaw('polyclinics.name as poli, count(*) as total')
+                    ->whereDate('visit_date', $today)
                     ->groupBy('polyclinics.name')
                     ->get(),
                 'kunjungan_7_hari' => Visit::selectRaw('visit_date, count(*) as total')

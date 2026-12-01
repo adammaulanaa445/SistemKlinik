@@ -16,7 +16,6 @@
 		pasien: 'Pasien'
 	};
 
-	// href: null = halaman belum dibuat (tampil redup + "segera")
 	const menus = {
 		pasien: [
 			{ label: 'Dashboard', icon: '🏠', href: '/app/pasien' },
@@ -34,10 +33,10 @@
 			{ label: 'Jadwal', icon: '📅', href: '/app/dokter/jadwal' }
 		],
 		petugas: [
-			{ label: 'Antrian & Pembayaran', icon: '🏠', href: '/app/petugas' },
+			{ label: 'Antrian & Pembayaran', icon: '🧾', href: '/app/petugas' },
 			{ label: 'Pendaftaran', icon: '📝', href: '/app/petugas/pendaftaran' },
-			{ label: 'Data Pasien', icon: '🔍', href: '/app/petugas/cari-pasien' },
-			{ label: 'Pasien', icon: '👥', href: '/app/petugas/pasien' }
+			{ label: 'Cari & Daftar Pasien', icon: '🔍', href: '/app/petugas/cari-pasien' },
+			{ label: 'Master Pasien', icon: '👥', href: '/app/petugas/pasien' }
 		],
 		farmasi: [
 			{ label: 'Dashboard', icon: '🏠', href: '/app/farmasi' },
@@ -52,7 +51,7 @@
 			{ label: 'Pasien', icon: '👥', href: '/app/admin/pasien' },
 			{ label: 'Laporan', icon: '📊', href: '/app/admin/laporan' },
 			{ label: 'Pengguna', icon: '🔑', href: '/app/admin/pengguna' },
-			{ label: 'Audit Log', icon: '🔍', href: '/app/admin/audit-log' },
+			{ label: 'Audit Log', icon: '🔍', href: '/app/admin/audit-log' }
 		]
 	};
 

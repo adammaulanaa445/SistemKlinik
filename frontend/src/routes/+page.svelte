@@ -3,15 +3,27 @@
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/auth.svelte.js';
 	import { api } from '$lib/api.js';
-	const staffDest = { admin: '/app/admin', petugas: '/app/petugas', dokter: '/app/dokter', farmasi: '/app/farmasi' };
+
+	const staffDest = {
+		admin: '/app/admin',
+		petugas: '/app/petugas',
+		dokter: '/app/dokter',
+		farmasi: '/app/farmasi'
+	};
+
 	let jadwalToday = $state(null);
 	let jadwalLoading = $state(true);
+
+	// Beranda adalah halaman publik: tidak mengalihkan staf ke dashboard.
 	onMount(async () => {
-		try { const res = await api.get('/schedules/today'); jadwalToday = res; } catch {}
+		try {
+			jadwalToday = await api.get('/schedules/today');
+		} catch {
+			// kalau gagal, kartu "Jadwal Hari Ini" cukup menampilkan 0
+		}
 		jadwalLoading = false;
-		const r = auth.user?.role;
-		if (r && staffDest[r]) goto(staffDest[r]);
 	});
+
 	function handleDaftar() {
 		const r = auth.user?.role;
 		if (!r) goto('/register');

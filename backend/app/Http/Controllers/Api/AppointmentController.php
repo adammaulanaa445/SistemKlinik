@@ -185,7 +185,7 @@ class AppointmentController extends Controller
             return response()->json(['message' => 'Akun ini bukan akun pasien'], 403);
         }
 
-        $visits = Visit::with(['doctor.user', 'polyclinic', 'queue'])
+        $visits = Visit::with(['doctor.user', 'polyclinic', 'queue', 'medicalRecord'])
             ->where('patient_id', $patient->id)
             ->where('visit_type', 'appointment')
             ->orderBy('appointment_date')
