@@ -6,9 +6,14 @@
 	let visit = $state(null);
 	let loading = $state(true);
 	let serving = $state(null);
+	let prevStatus = $state(null);
+	let callAlert = $state(false);
 
 	const statusLabel = {
-		menunggu: 'Menunggu', dipanggil: 'Dipanggil', diproses: 'Diperiksa', selesai: 'Selesai'
+		menunggu: 'Menunggu',
+		dipanggil: 'Dipanggil',
+		diproses: 'Diperiksa',
+		selesai: 'Selesai'
 	};
 
 	const steps = ['menunggu', 'dipanggil', 'selesai'];
@@ -18,27 +23,62 @@
 		return i === -1 ? 0 : i;
 	}
 
-	onMount(async () => {
+	function triggerCallVibration() {
+		callAlert = true;
+		try {
+			if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+				navigator.vibrate([220, 100, 220, 100, 300]);
+			}
+		} catch {}
+	}
+
+	async function pollQueueStatus() {
 		try {
 			const res = await api.get(`/visits/${page.params.id}/queue`);
-			visit = res.data;
-			// coba ambil antrian yang sedang dilayani di poli yang sama hari ini (opsional)
-			try {
-				const q = await api.get('/queues/today?polyclinic_id=' + visit.polyclinic_id);
-				const list = q.data ?? [];
-				// cari yang status dipanggil/diproses terkecil
-				const active = list.filter((x) => ['dipanggil', 'diproses'].includes(x.status)).sort((a,b)=> String(a.queue_number).localeCompare(String(b.queue_number)));
-				if (active[0]) serving = active[0].queue_number;
-			} catch {}
+			const nextVisit = res.data;
+			visit = nextVisit;
+
+			const currentStatus = nextVisit?.queue?.status ?? nextVisit?.status;
+			if (prevStatus && prevStatus !== 'dipanggil' && currentStatus === 'dipanggil') {
+				triggerCallVibration();
+			} else if (currentStatus === 'dipanggil') {
+				callAlert = true;
+			} else {
+				callAlert = false;
+			}
+			prevStatus = currentStatus;
+
+			if (nextVisit?.polyclinic_id) {
+				try {
+					const q = await api.get('/queues/today?polyclinic_id=' + nextVisit.polyclinic_id);
+					const list = q.data ?? [];
+					const active = list
+						.filter((x) => ['dipanggil', 'diproses'].includes(x.status))
+						.sort((a, b) => Number(a.id) - Number(b.id));
+					serving = active[0]?.queue_number ?? (currentStatus === 'dipanggil' ? nextVisit.queue?.queue_number : null);
+				} catch {}
+			}
 		} finally {
 			loading = false;
 		}
+	}
+
+	onMount(() => {
+		pollQueueStatus();
+		const interval = setInterval(pollQueueStatus, 3000);
+		return () => clearInterval(interval);
 	});
 </script>
 
 <div class="mx-auto max-w-xl">
 	<h1 class="text-xl font-bold tracking-tight text-slate-900">Antrian Saya</h1>
-	<p class="mb-5 text-sm text-slate-500">Pantau status kunjungan Anda.</p>
+	<p class="mb-5 text-sm text-slate-500">Pantau status kunjungan Anda secara otomatis.</p>
+
+	{#if callAlert}
+		<div class="mb-4 rounded-2xl border border-blue-300 bg-blue-50 p-4 text-center text-sm font-semibold text-blue-900 shadow-sm">
+			Nomor antrian Anda sedang dipanggil! Silakan menuju ruang periksa.
+		</div>
+	{/if}
 
 	{#if loading}
 		<p class="rounded-2xl border bg-white p-6 text-center text-sm text-slate-500 shadow-sm">Memuat...</p>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Doctor;
+use App\Models\DoctorSchedule;
 use App\Models\Queue;
 use App\Models\Visit;
 use Illuminate\Http\Request;
@@ -13,6 +14,16 @@ use Illuminate\Validation\Rule;
 
 class VisitController extends Controller
 {
+    private const DAY_MAP = [
+        0 => 'minggu',
+        1 => 'senin',
+        2 => 'selasa',
+        3 => 'rabu',
+        4 => 'kamis',
+        5 => 'jumat',
+        6 => 'sabtu',
+    ];
+
     // POST /api/visits — pasien mendaftar kunjungan (petugas/admin bisa pakai patient_id)
     public function store(Request $request)
     {
@@ -60,18 +71,35 @@ class VisitController extends Controller
             ], 422);
         }
 
-        $doctor = Doctor::with('polyclinic')->findOrFail($request->doctor_id);
+        $doctor = Doctor::with(['polyclinic', 'schedules'])->findOrFail($request->doctor_id);
+        $todayDay = self::DAY_MAP[now()->dayOfWeek] ?? strtolower(now()->englishDayOfWeek);
+        $todaySchedules = $doctor->schedules->filter(fn ($s) => strtolower((string) $s->day) === $todayDay);
 
+        $selectedSchedule = null;
         if ($request->filled('doctor_schedule_id')) {
-            $schedule = \App\Models\DoctorSchedule::find($request->doctor_schedule_id);
-            if (! $schedule || $schedule->doctor_id != $doctor->id) {
+            $selectedSchedule = DoctorSchedule::find($request->doctor_schedule_id);
+            if (! $selectedSchedule || $selectedSchedule->doctor_id != $doctor->id) {
                 return response()->json([
                     'message' => 'Jadwal tidak sesuai dengan dokter yang dipilih',
                 ], 422);
             }
+            if (strtolower((string) $selectedSchedule->day) !== $todayDay) {
+                return response()->json([
+                    'message' => 'Jadwal yang dipilih bukan untuk hari ini (' . ucfirst($todayDay) . ').',
+                ], 422);
+            }
         }
 
-        $result = DB::transaction(function () use ($request, $patient, $doctor, $needsProfile) {
+        // Jika dokter memiliki jadwal di sistem, wajib ada jadwal pada hari ini
+        if ($doctor->schedules->count() > 0 && $todaySchedules->isEmpty()) {
+            return response()->json([
+                'message' => 'Dokter tidak memiliki jadwal praktik pada hari ini (' . ucfirst($todayDay) . ').',
+            ], 422);
+        }
+
+        $scheduleIdToSave = $selectedSchedule?->id ?? $todaySchedules->first()?->id;
+
+        $result = DB::transaction(function () use ($request, $patient, $doctor, $needsProfile, $scheduleIdToSave) {
             if ($needsProfile) {
                 $patient->update($request->only(['nik', 'gender', 'birth_date', 'address']));
             }
@@ -80,7 +108,7 @@ class VisitController extends Controller
                 'patient_id'         => $patient->id,
                 'doctor_id'          => $doctor->id,
                 'polyclinic_id'      => $doctor->polyclinic_id,
-                'doctor_schedule_id' => $request->doctor_schedule_id,
+                'doctor_schedule_id' => $scheduleIdToSave,
                 'visit_date'         => now()->toDateString(),
                 'complaint'          => $request->complaint,
                 'status'             => 'menunggu',

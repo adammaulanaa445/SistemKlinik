@@ -1,7 +1,8 @@
 <script>
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api.js';
-	import { requireRole } from '$lib/auth.svelte.js';
+	import { auth, requireRole } from '$lib/auth.svelte.js';
+	import ContactAdminModal from '$lib/components/ContactAdminModal.svelte';
 
 	let loading = $state(true);
 	let actionId = $state(null);
@@ -11,6 +12,37 @@
 	let queues = $state([]);
 	let payments = $state([]);
 	let methods = $state({});
+	let mySchedules = $state([]);
+
+	const isAdmin = $derived(auth.user?.role === 'admin');
+
+	const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+	function timeToMinutes(t) {
+		if (!t) return null;
+		const [h, m] = String(t).slice(0, 5).split(':').map(Number);
+		if (Number.isNaN(h) || Number.isNaN(m)) return null;
+		return h * 60 + m;
+	}
+
+	const isOnDuty = $derived.by(() => {
+		if (isAdmin) return true;
+		if (!mySchedules.length) return false;
+		const now = new Date();
+		const todayName = dayNames[now.getDay()].toLowerCase();
+		const nowMin = now.getHours() * 60 + now.getMinutes();
+
+		return mySchedules.some((s) => {
+			const sDay = String(s.day_of_week ?? s.day ?? '').toLowerCase();
+			if (sDay !== todayName) return false;
+			const startMin = timeToMinutes(s.start_time);
+			const endMin = timeToMinutes(s.end_time);
+			if (startMin === null || endMin === null) return true;
+			return nowMin >= startMin && nowMin <= endMin;
+		});
+	});
+
+	const canOperate = $derived(!isAdmin && isOnDuty);
 
 	const formatRupiah = (val) =>
 		new Intl.NumberFormat('id-ID', {
@@ -22,13 +54,21 @@
 	async function loadData() {
 		error = '';
 		try {
-			const [qRes, pRes] = await Promise.all([
+			const requests = [
 				api.get('/queues/today'),
 				api.get('/payments')
-			]);
+			];
+			if (!isAdmin) {
+				requests.push(api.get('/staff-schedules'));
+			}
+
+			const [qRes, pRes, sRes] = await Promise.all(requests);
 			queues = Array.isArray(qRes?.data) ? qRes.data : Array.isArray(qRes) ? qRes : [];
 			const list = Array.isArray(pRes?.data) ? pRes.data : Array.isArray(pRes) ? pRes : [];
 			payments = list;
+			if (!isAdmin) {
+				mySchedules = Array.isArray(sRes?.data) ? sRes.data : [];
+			}
 
 			const nextMethods = { ...methods };
 			for (const p of list) {
@@ -43,6 +83,7 @@
 	}
 
 	async function handleCall(item) {
+		if (!canOperate) return;
 		feedback = '';
 		error = '';
 		actionId = item.id;
@@ -58,6 +99,7 @@
 	}
 
 	async function handlePay(payment) {
+		if (!canOperate) return;
 		feedback = '';
 		error = '';
 		payingId = payment.id;
@@ -123,23 +165,81 @@
 	<div class="flex flex-wrap items-center justify-between gap-4">
 		<div>
 			<h1 class="text-2xl font-bold text-slate-900">Dashboard Petugas</h1>
-			<p class="mt-1 text-sm text-slate-500">Kelola antrian, pendaftaran pasien, dan pembayaran klinik hari ini.</p>
+			<p class="mt-1 text-sm text-slate-500">
+				{isAdmin
+					? 'Mode pantau antrian dan pembayaran klinik hari ini.'
+					: 'Kelola antrian, pendaftaran pasien, dan pembayaran klinik hari ini.'}
+			</p>
 		</div>
 		<div class="flex flex-wrap gap-2">
-			<a
-				href="/app/petugas/pendaftaran"
-				class="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-700"
-			>
-				+ Pendaftaran Pasien
-			</a>
-			<a
-				href="/app/petugas/cari-pasien"
-				class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-			>
-				Cari Pasien
-			</a>
+			{#if !isAdmin}
+				<ContactAdminModal roleName="Petugas" />
+				{#if canOperate}
+					<a
+						href="/app/petugas/pendaftaran"
+						class="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-700"
+					>
+						+ Pendaftaran Pasien
+					</a>
+				{/if}
+				<a
+					href="/app/petugas/cari-pasien"
+					class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+				>
+					Cari Pasien
+				</a>
+			{/if}
 		</div>
 	</div>
+
+	{#if isAdmin}
+		<div class="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-800">
+			Mode Pantau Administrator: Pendaftaran pasien, pemanggilan antrian, dan proses pembayaran dilakukan oleh Petugas.
+		</div>
+	{:else if !loading && !isOnDuty}
+		<div class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+			Di luar jadwal shift Anda: Aksi pendaftaran pasien, pemanggilan antrian, dan pembayaran dikunci hingga jadwal shift aktif.
+		</div>
+	{/if}
+
+	<!-- Jadwal Tugas Saya di atas -->
+	{#if !isAdmin}
+		<div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+			<div class="mb-3 flex items-center justify-between">
+				<h2 class="text-base font-semibold text-slate-800">Jadwal Tugas Saya</h2>
+				<span
+					class="rounded-full px-2.5 py-0.5 text-xs font-semibold {isOnDuty
+						? 'bg-emerald-100 text-emerald-700'
+						: 'bg-amber-100 text-amber-800'}"
+				>
+					{isOnDuty ? 'Sedang Bertugas' : 'Di Luar Jadwal'}
+				</span>
+			</div>
+
+			{#if loading}
+				<p class="text-sm text-slate-500">Memuat jadwal...</p>
+			{:else if mySchedules.length === 0}
+				<p class="text-sm text-slate-500">Belum ada jadwal shift yang diatur oleh Admin.</p>
+			{:else}
+				<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+					{#each mySchedules as s}
+						<div class="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+							<div class="flex items-center justify-between">
+								<span class="text-sm font-semibold text-slate-800">{s.day_of_week}</span>
+								<span class="rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-medium text-teal-800">
+									{s.shift_name}
+								</span>
+							</div>
+							<p class="mt-1 font-mono text-xs text-slate-700">{s.start_time} - {s.end_time}</p>
+							{#if s.notes}
+								<p class="mt-1 text-xs text-slate-500">{s.notes}</p>
+							{/if}
+						</div>
+					{/each}
+				</div>
+			{/if}
+		</div>
+	{/if}
 
 	<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
 		<div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -203,7 +303,7 @@
 								<td class="py-3 pr-4 text-slate-600">{item.visit?.polyclinic?.name ?? item.polyclinic_name ?? '-'}</td>
 								<td class="py-3 pr-4 text-slate-700">{item.status ?? 'menunggu'}</td>
 								<td class="py-3 text-right">
-									{#if (item.status ?? 'menunggu') === 'menunggu'}
+									{#if canOperate && (item.status ?? 'menunggu') === 'menunggu'}
 										<button
 											type="button"
 											disabled={actionId === item.id}
@@ -213,7 +313,9 @@
 											{actionId === item.id ? 'Memanggil...' : 'Panggil'}
 										</button>
 									{:else}
-										<span class="text-xs text-slate-400">-</span>
+										<span class="text-xs text-slate-400">
+											{isAdmin ? 'Pantau saja' : !isOnDuty ? 'Di luar jadwal' : '-'}
+										</span>
 									{/if}
 								</td>
 							</tr>
@@ -266,7 +368,7 @@
 									{/if}
 								</td>
 								<td class="py-3 text-right">
-									{#if pay.status !== 'lunas'}
+									{#if canOperate && pay.status !== 'lunas'}
 										<div class="inline-flex items-center justify-end gap-2">
 											<select
 												bind:value={methods[pay.id]}
@@ -286,7 +388,9 @@
 											</button>
 										</div>
 									{:else}
-										<span class="text-xs text-slate-400">Selesai</span>
+										<span class="text-xs text-slate-400">
+											{pay.status === 'lunas' ? 'Selesai' : isAdmin ? 'Pantau saja' : 'Di luar jadwal'}
+										</span>
 									{/if}
 								</td>
 							</tr>

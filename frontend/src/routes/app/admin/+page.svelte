@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api.js';
 	import { requireRole, auth } from '$lib/auth.svelte.js';
+	import AdminInboxPanel from '$lib/components/AdminInboxPanel.svelte';
 
 	let data = $state(null);
 	let loading = $state(true);
@@ -40,7 +41,7 @@
 </script>
 
 <h1 class="text-xl font-bold text-gray-800">Selamat datang, {auth.user?.name} 👋</h1>
-<p class="mb-6 text-sm text-gray-500">Ringkasan operasional klinik hari ini.</p>
+<p class="mb-6 text-sm text-gray-500">Ringkasan operasional dan rekapitulasi klinik hari ini.</p>
 
 {#if loading}
 	<p class="text-sm text-gray-500">Memuat...</p>
@@ -117,7 +118,7 @@
 					{#each data.kunjungan_7_hari as row}
 						<div class="flex items-center gap-3 text-sm">
 							<span class="w-24 shrink-0 text-xs text-gray-500">{fmtDate(row.visit_date)}</span>
-							<div class="flex-1 h-2 overflow-hidden rounded-full bg-gray-100">
+							<div class="h-2 flex-1 overflow-hidden rounded-full bg-gray-100">
 								<div class="h-full rounded-full bg-slate-700" style="width: {(Number(row.total) / max7) * 100}%"></div>
 							</div>
 							<span class="w-8 text-right font-medium text-gray-800">{row.total}</span>
@@ -128,22 +129,27 @@
 		</div>
 	</div>
 
+	<!-- Pesan Masuk dari Staf -->
+	<div class="mt-6">
+		<AdminInboxPanel />
+	</div>
+
 	<!-- Akses cepat -->
 	<div class="mt-6 rounded-xl border bg-white p-5 shadow-sm">
 		<h2 class="mb-3 font-semibold text-gray-800">Akses Cepat</h2>
 		<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
 			<a href="/app/petugas" class="rounded-lg border px-4 py-3 hover:bg-gray-50">
-				<p class="text-sm font-medium text-gray-800">🧾 Antrian & Pembayaran</p>
-				<p class="text-xs text-gray-500">Panggil pasien, catat bayar</p>
+				<p class="text-sm font-medium text-gray-800">🧾 Pantau Antrian &amp; Pembayaran</p>
+				<p class="text-xs text-gray-500">Lihat status antrian &amp; tagihan</p>
 			</a>
 			<a href="/app/farmasi" class="rounded-lg border px-4 py-3 hover:bg-gray-50">
-				<p class="text-sm font-medium text-gray-800">💊 Resep & Obat</p>
-				<p class="text-xs text-gray-500">Proses & serahkan resep</p>
+				<p class="text-sm font-medium text-gray-800">💊 Pantau Resep &amp; Obat</p>
+				<p class="text-xs text-gray-500">Lihat progres resep farmasi</p>
 			</a>
-			<div class="rounded-lg border border-dashed px-4 py-3 opacity-60">
-				<p class="text-sm font-medium text-gray-600">🗂️ Data Master</p>
-				<p class="text-xs text-gray-400">Poli, dokter, pengguna — segera</p>
-			</div>
+			<a href="/app/admin/laporan" class="rounded-lg border px-4 py-3 hover:bg-gray-50">
+				<p class="text-sm font-medium text-gray-800">📊 Laporan &amp; Rekap</p>
+				<p class="text-xs text-gray-500">Rekap kunjungan &amp; pendapatan</p>
+			</a>
 		</div>
 	</div>
 {/if}

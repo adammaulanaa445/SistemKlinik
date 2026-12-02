@@ -8,6 +8,8 @@
 	let polyclinics = $state([]);
 	let doctors = $state([]);
 	let schedules = $state([]);
+	let staffSchedules = $state([]);
+	let staffOptions = $state([]);
 	let loading = $state(true);
 	let error = $state('');
 	let saving = $state(false);
@@ -23,12 +25,25 @@
 	let doctorErrors = $state({});
 	let showDoctorForm = $state(false);
 
-	// jadwal
+	// jadwal dokter
 	let scheduleForm = $state({ doctor_id: '', day: 'senin', start_time: '08:00', end_time: '12:00', quota: 20 });
 	let editingScheduleId = $state(null);
 	let scheduleErrors = $state({});
 	const hariOptions = ['senin','selasa','rabu','kamis','jumat','sabtu','minggu'];
 	const hariLabel = { senin:'Senin', selasa:'Selasa', rabu:'Rabu', kamis:'Kamis', jumat:'Jumat', sabtu:'Sabtu', minggu:'Minggu' };
+
+	// jadwal staf (petugas & farmasi)
+	let staffScheduleForm = $state({
+		user_id: '',
+		shift_name: 'Shift Pagi',
+		day_of_week: 'Senin',
+		start_time: '08:00',
+		end_time: '14:00',
+		notes: ''
+	});
+	let editingStaffScheduleId = $state(null);
+	let staffRoleFilter = $state('all');
+	const hariStafOptions = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
 	onMount(async () => {
 		if (!requireRole('admin')) return;
@@ -39,10 +54,21 @@
 	async function loadAll() {
 		error = '';
 		try {
-			const [p, d, s] = await Promise.all([api.get('/polyclinics'), api.get('/doctors'), api.get('/schedules')]);
+			const roleQuery = staffRoleFilter !== 'all' ? `?role=${encodeURIComponent(staffRoleFilter)}` : '';
+			const [p, d, s, st] = await Promise.all([
+				api.get('/polyclinics'),
+				api.get('/doctors'),
+				api.get('/schedules'),
+				api.get(`/staff-schedules${roleQuery}`)
+			]);
 			polyclinics = p.data;
 			doctors = d.data;
 			schedules = s.data ?? s ?? [];
+			staffSchedules = Array.isArray(st?.data) ? st.data : [];
+			staffOptions = Array.isArray(st?.staff_options) ? st.staff_options : [];
+			if (!staffScheduleForm.user_id && staffOptions.length > 0) {
+				staffScheduleForm.user_id = String(staffOptions[0].id);
+			}
 		} catch (e) {
 			error = e.message || 'Gagal memuat data master';
 		}
@@ -109,7 +135,7 @@
 		try { await api.delete(`/doctors/${id}`); await loadAll(); } catch (err) { alert(err.message || 'Gagal hapus'); }
 	}
 
-	// --- JADWAL ---
+	// --- JADWAL DOKTER ---
 	function resetScheduleForm() {
 		scheduleForm = { doctor_id: '', day: 'senin', start_time: '08:00', end_time: '12:00', quota: 20 };
 		editingScheduleId = null; scheduleErrors = {};
@@ -136,16 +162,66 @@
 		if (!confirm('Hapus jadwal ini?')) return;
 		try { await api.delete(`/schedules/${id}`); await loadAll(); } catch (err) { alert(err.message || 'Gagal hapus jadwal'); }
 	}
+
+	// --- JADWAL STAF (PETUGAS & FARMASI) ---
+	function resetStaffScheduleForm() {
+		staffScheduleForm = {
+			user_id: staffOptions[0] ? String(staffOptions[0].id) : '',
+			shift_name: 'Shift Pagi',
+			day_of_week: 'Senin',
+			start_time: '08:00',
+			end_time: '14:00',
+			notes: ''
+		};
+		editingStaffScheduleId = null;
+	}
+	function editStaffSchedule(item) {
+		editingStaffScheduleId = item.id;
+		staffScheduleForm = {
+			user_id: String(item.user_id),
+			shift_name: item.shift_name || 'Shift Pagi',
+			day_of_week: item.day_of_week || 'Senin',
+			start_time: (item.start_time || '08:00').slice(0, 5),
+			end_time: (item.end_time || '14:00').slice(0, 5),
+			notes: item.notes || ''
+		};
+		window.scrollTo({ top: 0, behavior: 'smooth' });
+	}
+	async function submitStaffSchedule(e) {
+		e.preventDefault();
+		saving = true; error = '';
+		try {
+			const payload = {
+				user_id: Number(staffScheduleForm.user_id),
+				shift_name: staffScheduleForm.shift_name,
+				day_of_week: staffScheduleForm.day_of_week,
+				start_time: staffScheduleForm.start_time,
+				end_time: staffScheduleForm.end_time,
+				notes: staffScheduleForm.notes
+			};
+			if (editingStaffScheduleId) await api.put(`/staff-schedules/${editingStaffScheduleId}`, payload);
+			else await api.post('/staff-schedules', payload);
+			resetStaffScheduleForm();
+			await loadAll();
+		} catch (err) {
+			error = err.message || 'Gagal menyimpan jadwal staf';
+		} finally { saving = false; }
+	}
+	async function deleteStaffSchedule(id) {
+		if (!confirm('Hapus jadwal staf ini?')) return;
+		try { await api.delete(`/staff-schedules/${id}`); await loadAll(); } catch (err) { alert(err.message || 'Gagal hapus jadwal staf'); }
+	}
 </script>
 
 <h1 class="text-xl font-bold text-gray-800">Data Master</h1>
-<p class="mb-4 text-sm text-gray-500">Kelola poli, dokter, dan jadwal praktik klinik.</p>
+<p class="mb-4 text-sm text-gray-500">Kelola poli, dokter, jadwal praktik, serta jadwal shift petugas &amp; farmasi.</p>
 
-<div class="mb-4 flex gap-2 border-b">
-	<button onclick={() => (activeTab = 'poli')} class="px-4 py-2 text-sm {activeTab === 'poli' ? 'border-b-2 border-teal-600 font-medium text-teal-700' : 'text-gray-500'}">Poli ({polyclinics.length})</button>
-	<button onclick={() => (activeTab = 'dokter')} class="px-4 py-2 text-sm {activeTab === 'dokter' ? 'border-b-2 border-teal-600 font-medium text-teal-700' : 'text-gray-500'}">Dokter ({doctors.length})</button>
-	<button onclick={() => (activeTab = 'jadwal')} class="px-4 py-2 text-sm {activeTab === 'jadwal' ? 'border-b-2 border-teal-600 font-medium text-teal-700' : 'text-gray-500'}">Jadwal ({schedules.length})</button>
-	<button onclick={loadAll} class="ml-auto text-sm text-teal-700 hover:underline">Muat ulang</button>
+<div class="mb-4 flex flex-wrap gap-2 border-b">
+	<button type="button" onclick={() => (activeTab = 'poli')} class="px-4 py-2 text-sm {activeTab === 'poli' ? 'border-b-2 border-teal-600 font-medium text-teal-700' : 'text-gray-500'}">Poli ({polyclinics.length})</button>
+	<button type="button" onclick={() => (activeTab = 'dokter')} class="px-4 py-2 text-sm {activeTab === 'dokter' ? 'border-b-2 border-teal-600 font-medium text-teal-700' : 'text-gray-500'}">Dokter ({doctors.length})</button>
+	<button type="button" onclick={() => (activeTab = 'jadwal')} class="px-4 py-2 text-sm {activeTab === 'jadwal' ? 'border-b-2 border-teal-600 font-medium text-teal-700' : 'text-gray-500'}">Jadwal Dokter ({schedules.length})</button>
+	<button type="button" onclick={() => (activeTab = 'jadwal_staf')} class="px-4 py-2 text-sm {activeTab === 'jadwal_staf' ? 'border-b-2 border-teal-600 font-medium text-teal-700' : 'text-gray-500'}">Jadwal Petugas &amp; Farmasi ({staffSchedules.length})</button>
+	<button type="button" onclick={loadAll} class="ml-auto text-sm text-teal-700 hover:underline">Muat ulang</button>
 </div>
 
 {#if loading}
@@ -191,7 +267,7 @@
 							<td class="px-4 py-3"><span class="rounded bg-gray-100 px-2 py-1 font-mono text-xs">{item.queue_code}</span></td>
 							<td class="px-4 py-3">{item.icon ?? '-'}</td>
 							<td class="px-4 py-3 text-center">{item.doctors_count ?? '-'}</td>
-							<td class="px-4 py-3"><div class="flex gap-2"><button onclick={() => editPoli(item)} class="rounded border px-2 py-1 text-xs hover:bg-gray-50">Edit</button><button onclick={() => deletePoli(item.id)} class="rounded border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50">Hapus</button></div></td>
+							<td class="px-4 py-3"><div class="flex gap-2"><button type="button" onclick={() => editPoli(item)} class="rounded border px-2 py-1 text-xs hover:bg-gray-50">Edit</button><button type="button" onclick={() => deletePoli(item.id)} class="rounded border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50">Hapus</button></div></td>
 						</tr>
 					{/each}
 					{#if polyclinics.length === 0}<tr><td colspan="5" class="px-4 py-8 text-center text-sm text-gray-500">Belum ada poli.</td></tr>{/if}
@@ -201,7 +277,7 @@
 
 	{:else if activeTab === 'dokter'}
 		<div class="mb-4 flex justify-end">
-			<button onclick={() => (showDoctorForm = !showDoctorForm)} class="rounded-lg bg-teal-600 px-4 py-2 text-sm text-white hover:bg-teal-700">{showDoctorForm ? 'Tutup Form' : '+ Tambah Dokter'}</button>
+			<button type="button" onclick={() => (showDoctorForm = !showDoctorForm)} class="rounded-lg bg-teal-600 px-4 py-2 text-sm text-white hover:bg-teal-700">{showDoctorForm ? 'Tutup Form' : '+ Tambah Dokter'}</button>
 		</div>
 		{#if showDoctorForm}
 			<form onsubmit={submitDoctor} class="mb-6 rounded-xl border bg-white p-5 shadow-sm">
@@ -232,7 +308,7 @@
 							<td class="px-4 py-3 font-mono text-xs">{d.doctor_code}</td>
 							<td class="px-4 py-3">{d.specialization}</td>
 							<td class="px-4 py-3">{d.phone}</td>
-							<td class="px-4 py-3"><div class="flex gap-2"><button onclick={() => editDoctor(d)} class="rounded border px-2 py-1 text-xs hover:bg-gray-50">Edit</button><button onclick={() => deleteDoctor(d.id)} class="rounded border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50">Hapus</button></div></td>
+							<td class="px-4 py-3"><div class="flex gap-2"><button type="button" onclick={() => editDoctor(d)} class="rounded border px-2 py-1 text-xs hover:bg-gray-50">Edit</button><button type="button" onclick={() => deleteDoctor(d.id)} class="rounded border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50">Hapus</button></div></td>
 						</tr>
 					{/each}
 					{#if doctors.length === 0}<tr><td colspan="6" class="px-4 py-8 text-center text-sm text-gray-500">Belum ada dokter.</td></tr>{/if}
@@ -292,10 +368,94 @@
 							<td class="px-4 py-3"><span class="rounded bg-teal-50 px-2 py-1 text-xs font-medium text-teal-700">{hariLabel[sc.day] ?? sc.day}</span></td>
 							<td class="px-4 py-3 font-mono text-xs">{sc.start_time.slice(0,5)} – {sc.end_time.slice(0,5)}</td>
 							<td class="px-4 py-3 text-center text-xs">{sc.quota}</td>
-							<td class="px-4 py-3"><div class="flex gap-2"><button onclick={()=>editSchedule(sc)} class="rounded border px-2 py-1 text-xs hover:bg-gray-50">Edit</button><button onclick={()=>deleteSchedule(sc.id)} class="rounded border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50">Hapus</button></div></td>
+							<td class="px-4 py-3"><div class="flex gap-2"><button type="button" onclick={()=>editSchedule(sc)} class="rounded border px-2 py-1 text-xs hover:bg-gray-50">Edit</button><button type="button" onclick={()=>deleteSchedule(sc.id)} class="rounded border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50">Hapus</button></div></td>
 						</tr>
 					{/each}
 					{#if schedules.length===0}<tr><td colspan="6" class="px-4 py-8 text-center text-sm text-gray-500">Belum ada jadwal. Tambahkan di atas — dokter akan langsung melihatnya di menu Jadwal.</td></tr>{/if}
+				</tbody>
+			</table>
+		</div>
+
+	{:else if activeTab === 'jadwal_staf'}
+		<form onsubmit={submitStaffSchedule} class="mb-6 rounded-xl border bg-white p-5 shadow-sm">
+			<h2 class="mb-1 font-semibold text-gray-800">{editingStaffScheduleId ? 'Edit Jadwal Petugas / Farmasi' : 'Tambah Jadwal Petugas & Farmasi'}</h2>
+			<p class="mb-3 text-xs leading-relaxed text-gray-500">Atur jadwal shift untuk akun <span class="font-medium text-gray-700">Petugas</span> dan <span class="font-medium text-gray-700">Farmasi</span> agar muncul di dashboard mereka.</p>
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+				<div>
+					<label class="text-xs font-medium text-gray-600">Petugas / Farmasi *</label>
+					<select bind:value={staffScheduleForm.user_id} class="mt-1 w-full rounded-lg border px-3 py-2 text-sm">
+						{#if staffOptions.length === 0}
+							<option value="">Belum ada user petugas/farmasi</option>
+						{:else}
+							{#each staffOptions as u}
+								<option value={String(u.id)}>{u.name} ({u.role === 'farmasi' ? 'Farmasi' : 'Petugas'})</option>
+							{/each}
+						{/if}
+					</select>
+				</div>
+				<div>
+					<label class="text-xs font-medium text-gray-600">Nama Shift</label>
+					<input bind:value={staffScheduleForm.shift_name} placeholder="Shift Pagi" class="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+				</div>
+				<div>
+					<label class="text-xs font-medium text-gray-600">Hari *</label>
+					<select bind:value={staffScheduleForm.day_of_week} class="mt-1 w-full rounded-lg border px-3 py-2 text-sm">
+						{#each hariStafOptions as h}<option value={h}>{h}</option>{/each}
+					</select>
+				</div>
+				<div>
+					<label class="text-xs font-medium text-gray-600">Jam Mulai *</label>
+					<input type="time" bind:value={staffScheduleForm.start_time} class="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+				</div>
+				<div>
+					<label class="text-xs font-medium text-gray-600">Jam Selesai *</label>
+					<input type="time" bind:value={staffScheduleForm.end_time} class="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+				</div>
+				<div>
+					<label class="text-xs font-medium text-gray-600">Catatan</label>
+					<input bind:value={staffScheduleForm.notes} placeholder="Opsional (Loket / Apotek)" class="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
+				</div>
+			</div>
+			<div class="mt-3 flex gap-2">
+				<button type="submit" disabled={saving || staffOptions.length === 0} class="rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-50">{saving ? 'Menyimpan...' : editingStaffScheduleId ? 'Simpan Perubahan' : 'Tambah Jadwal Staf'}</button>
+				{#if editingStaffScheduleId}<button type="button" onclick={resetStaffScheduleForm} class="rounded-lg border px-4 py-2 text-sm hover:bg-gray-50">Batal</button>{/if}
+			</div>
+		</form>
+
+		<div class="mb-3 flex gap-1.5">
+			{#each [
+				{ key: 'all', label: 'Semua' },
+				{ key: 'petugas', label: 'Petugas' },
+				{ key: 'farmasi', label: 'Farmasi' }
+			] as f}
+				<button
+					type="button"
+					onclick={() => {
+						staffRoleFilter = f.key;
+						loadAll();
+					}}
+					class="rounded-lg px-3 py-1 text-xs font-medium {staffRoleFilter === f.key ? 'bg-teal-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}"
+				>
+					{f.label}
+				</button>
+			{/each}
+		</div>
+
+		<div class="overflow-x-auto rounded-xl border bg-white shadow-sm">
+			<table class="w-full text-left text-sm">
+				<thead class="bg-gray-50 text-xs text-gray-500"><tr><th class="px-4 py-3">Nama</th><th class="px-4 py-3">Role</th><th class="px-4 py-3">Shift</th><th class="px-4 py-3">Hari</th><th class="px-4 py-3">Jam</th><th class="px-4 py-3">Aksi</th></tr></thead>
+				<tbody>
+					{#each staffSchedules as item}
+						<tr class="border-t">
+							<td class="px-4 py-3 font-medium text-gray-800">{item.staff_name}</td>
+							<td class="px-4 py-3"><span class="rounded bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700">{item.role === 'farmasi' ? 'Farmasi' : 'Petugas'}</span></td>
+							<td class="px-4 py-3 text-xs text-gray-600">{item.shift_name}</td>
+							<td class="px-4 py-3"><span class="rounded bg-teal-50 px-2 py-1 text-xs font-medium text-teal-700">{item.day_of_week}</span></td>
+							<td class="px-4 py-3 font-mono text-xs">{item.start_time} – {item.end_time}</td>
+							<td class="px-4 py-3"><div class="flex gap-2"><button type="button" onclick={() => editStaffSchedule(item)} class="rounded border px-2 py-1 text-xs hover:bg-gray-50">Edit</button><button type="button" onclick={() => deleteStaffSchedule(item.id)} class="rounded border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50">Hapus</button></div></td>
+						</tr>
+					{/each}
+					{#if staffSchedules.length === 0}<tr><td colspan="6" class="px-4 py-8 text-center text-sm text-gray-500">Belum ada jadwal petugas atau farmasi.</td></tr>{/if}
 				</tbody>
 			</table>
 		</div>

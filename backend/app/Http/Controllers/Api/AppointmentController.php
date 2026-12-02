@@ -34,7 +34,9 @@ class AppointmentController extends Controller
         $date = $request->date;
         $day = $this->dayMap[(int) \Carbon\Carbon::parse($date)->dayOfWeek];
 
-        $schedule = DoctorSchedule::where('doctor_id', $doctor->id)->where('day', $day)->first();
+        $schedule = DoctorSchedule::where('doctor_id', $doctor->id)
+            ->whereRaw('LOWER(day) = ?', [$day])
+            ->first();
 
         if (! $schedule) {
             return response()->json(['message' => 'Dokter tidak memiliki jadwal pada tanggal tersebut'], 404);
@@ -99,9 +101,16 @@ class AppointmentController extends Controller
         $date = $request->appointment_date;
         $day = $this->dayMap[(int) \Carbon\Carbon::parse($date)->dayOfWeek];
 
-        $schedule = DoctorSchedule::where('doctor_id', $doctor->id)->where('day', $day)->first();
+        $schedule = DoctorSchedule::where('doctor_id', $doctor->id)
+            ->whereRaw('LOWER(day) = ?', [$day])
+            ->first();
+
         if (! $schedule) {
             return response()->json(['message' => 'Dokter tidak memiliki jadwal pada tanggal tersebut'], 422);
+        }
+
+        if ($request->filled('doctor_schedule_id') && (int) $request->doctor_schedule_id !== (int) $schedule->id) {
+            return response()->json(['message' => 'Jadwal tidak sesuai dengan hari pada tanggal yang dipilih'], 422);
         }
 
         $needsProfile = empty($patient->nik) || empty($patient->gender) || empty($patient->birth_date) || empty($patient->address);

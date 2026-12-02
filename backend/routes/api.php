@@ -19,6 +19,8 @@ use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\PetugasController;
 use App\Http\Controllers\Api\ReferralController;
+use App\Http\Controllers\Api\AdminMessageController;
+use App\Http\Controllers\Api\StaffScheduleController;
 use Illuminate\Support\Facades\Route;
 
 
@@ -127,9 +129,23 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/schedules/{id}', [DoctorScheduleController::class, 'update']);
         Route::delete('/schedules/{id}', [DoctorScheduleController::class, 'destroy']);
 
+        Route::post('/staff-schedules', [StaffScheduleController::class, 'store']);
+        Route::put('/staff-schedules/{id}', [StaffScheduleController::class, 'update']);
+        Route::delete('/staff-schedules/{id}', [StaffScheduleController::class, 'destroy']);
+
         Route::apiResource('users', UserController::class)->except(['show']);
         Route::get('/audit-logs', [AuditLogController::class, 'index']);
+
+        Route::get('/admin-messages', [AdminMessageController::class, 'index']);
+        Route::patch('/admin-messages/{id}/read', [AdminMessageController::class, 'markAsRead']);
+        Route::delete('/admin-messages/{id}', [AdminMessageController::class, 'destroy']);
     });
+
+    Route::get('/staff-schedules', [StaffScheduleController::class, 'index'])
+        ->middleware('role:admin,petugas,farmasi');
+
+    Route::post('/admin-messages', [AdminMessageController::class, 'store'])
+        ->middleware('role:petugas,farmasi,dokter,admin');
 
     Route::middleware('role:admin,farmasi')->group(function () {
         Route::patch('/medicines/{id}/activate', [MedicineController::class, 'activate']);

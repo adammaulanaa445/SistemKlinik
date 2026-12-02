@@ -5,6 +5,7 @@
 
 	let visits = $state([]);
 	let loading = $state(true);
+	let knownCalledIds = $state(new Set());
 
 	const statusLabel = {
 		menunggu: 'Menunggu',
@@ -13,14 +14,41 @@
 		selesai: 'Selesai'
 	};
 
-	onMount(async () => {
-		if (!requireRole('pasien')) return;
+	function triggerCallVibration() {
+		try {
+			if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+				navigator.vibrate([220, 100, 220, 100, 300]);
+			}
+		} catch {}
+	}
+
+	async function loadVisits() {
 		try {
 			const res = await api.get('/visits/my');
-			visits = res.data.filter((v) => v.status !== 'selesai' && v.status !== 'batal');
+			const activeList = (res.data ?? []).filter((v) => v.status !== 'selesai' && v.status !== 'batal');
+			visits = activeList;
+
+			let newlyCalled = false;
+			const nextCalled = new Set(knownCalledIds);
+			for (const v of activeList) {
+				const st = v.queue?.status ?? v.status;
+				if (st === 'dipanggil' && !nextCalled.has(v.id)) {
+					nextCalled.add(v.id);
+					newlyCalled = true;
+				}
+			}
+			knownCalledIds = nextCalled;
+			if (newlyCalled) triggerCallVibration();
 		} finally {
 			loading = false;
 		}
+	}
+
+	onMount(() => {
+		if (!requireRole('pasien')) return;
+		loadVisits();
+		const interval = setInterval(loadVisits, 3000);
+		return () => clearInterval(interval);
 	});
 </script>
 
