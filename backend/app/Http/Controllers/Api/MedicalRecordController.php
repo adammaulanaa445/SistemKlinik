@@ -46,15 +46,17 @@ class MedicalRecordController extends Controller
             return response()->json(['message' => 'Rekam medis untuk kunjungan ini sudah ada'], 422);
         }
 
+        $decision = $request->input('decision') ?: 'selesai';
+
         $notes = $request->notes;
-        if ($request->decision === 'rawat_inap') {
+        if ($decision === 'rawat_inap') {
             $inpatientLine = $request->filled('inpatient_notes')
                 ? 'Keputusan: Rawat Inap — ' . $request->inpatient_notes
                 : 'Keputusan: Rawat Inap';
             $notes = $notes ? $notes . "\n" . $inpatientLine : $inpatientLine;
         }
 
-        $record = DB::transaction(function () use ($request, $visit, $notes) {
+        $record = DB::transaction(function () use ($request, $visit, $notes, $decision) {
             $record = MedicalRecord::create([
                 'visit_id'           => $visit->id,
                 'examination_result' => $request->examination_result,
@@ -62,6 +64,15 @@ class MedicalRecordController extends Controller
                 'treatment'          => $request->treatment,
                 'notes'              => $notes,
             ]);
+
+            // Keputusan akhir dokter (selesai = rawat jalan | rawat_inap | rujukan)
+            $extra = ['decision' => $decision];
+            if ($decision === 'rawat_inap') {
+                $extra['inpatient_notes']  = $request->input('inpatient_notes');
+                $extra['inpatient_status'] = 'menunggu_konfirmasi';
+            }
+            $record->forceFill($extra)->save();
+
             if (! empty($request->prescription_items)) {
                 $prescription = Prescription::create(['medical_record_id' => $record->id, 'status' => 'menunggu']);
                 foreach ($request->prescription_items as $item) {

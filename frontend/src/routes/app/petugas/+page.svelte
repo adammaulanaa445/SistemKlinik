@@ -355,9 +355,20 @@
 								<td class="py-3 pr-4 font-medium text-slate-800">{pay.invoice_number ?? pay.payment_code ?? `#${pay.id}`}</td>
 								<td class="py-3 pr-4 text-slate-800">{pay.visit?.patient?.user?.name ?? '-'}</td>
 								<td class="py-3 pr-4 text-slate-600">{pay.visit?.polyclinic?.name ?? '-'}</td>
-								<td class="py-3 pr-4 font-semibold text-slate-900">{formatRupiah(pay.amount)}</td>
+								<td class="py-3 pr-4 font-semibold text-slate-900">
+									{formatRupiah(pay.amount)}
+									{#if pay.coverage === 'bpjs'}
+										<span class="block text-xs font-normal text-sky-700">
+											BPJS menanggung {formatRupiah(pay.covered_amount)}
+										</span>
+									{/if}
+								</td>
 								<td class="py-3 pr-4">
-									{#if pay.status === 'lunas'}
+									{#if pay.coverage === 'bpjs'}
+										<span class="rounded-full bg-sky-100 px-2.5 py-1 text-xs font-medium text-sky-800">
+											Ditanggung BPJS
+										</span>
+									{:else if pay.status === 'lunas'}
 										<span class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700">
 											Lunas ({pay.method ?? '-'})
 										</span>

@@ -124,7 +124,14 @@
 					<p><span class="text-slate-500">Dokter:</span> <span class="font-medium text-slate-800">{visit.doctor.user.name}</span> <span class="text-slate-400">· {visit.doctor.specialization}</span></p>
 					<p><span class="text-slate-500">Tanggal:</span> {new Date(visit.visit_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} <span class="text-slate-400">· {visit.queue?.created_at ? new Date(visit.queue.created_at).toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit'}) : ''}</span></p>
 					<p><span class="text-slate-500">Keluhan:</span> {visit.complaint}</p>
-					{#if visit.payment}<p><span class="text-slate-500">Pembayaran:</span> <span class="font-medium {visit.payment.status==='lunas' ? 'text-emerald-700' : 'text-amber-700'}">{visit.payment.status === 'lunas' ? 'Lunas' : 'Belum bayar'} — {visit.payment.payment_code ?? ''}</span></p>{/if}
+					{#if visit.payment}
+						<p>
+							<span class="text-slate-500">Pembayaran:</span>
+							<span class="font-medium {visit.payment.coverage === 'bpjs' ? 'text-sky-700' : visit.payment.status === 'lunas' ? 'text-emerald-700' : 'text-amber-700'}">
+								{visit.payment.coverage === 'bpjs' ? 'Ditanggung BPJS' : visit.payment.status === 'lunas' ? 'Lunas' : 'Belum bayar'} — {visit.payment.payment_code ?? ''}
+							</span>
+						</p>
+					{/if}
 				</div>
 				<p class="mt-3 text-xs text-slate-400">Tanggal pendaftaran {new Date(visit.created_at).toLocaleString('id-ID', { day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit'})}</p>
 			</div>

@@ -37,7 +37,12 @@ class PatientController extends Controller
         if (! $patient) return response()->json(['message' => 'Pasien tidak ditemukan'], 404);
 
         $user = $request->user();
-        if ($user->role === 'pasien' && (int)$user->patient?->id !== (int)$patient->id) {
+
+        // Hanya pasien pemilik, petugas, atau admin
+        if (! in_array($user->role, ['pasien', 'petugas', 'admin'], true)) {
+            return response()->json(['message' => 'Anda tidak berwenang mengubah data ini'], 403);
+        }
+        if ($user->role === 'pasien' && (int) $user->patient?->id !== (int) $patient->id) {
             return response()->json(['message' => 'Anda tidak berwenang mengubah data ini'], 403);
         }
 
@@ -47,6 +52,21 @@ class PatientController extends Controller
             'insurance_type'  => 'sometimes|required|in:bpjs,umum',
             'bpjs_number'     => 'sometimes|nullable|string|max:30',
         ]);
+
+        // Pasien BPJS: nomor kartu wajib 13 digit angka
+        $type   = $validated['insurance_type'] ?? $patient->insurance_type;
+        $number = array_key_exists('bpjs_number', $validated) ? $validated['bpjs_number'] : $patient->bpjs_number;
+
+        if ($type === 'bpjs') {
+            if (! preg_match('/^\d{13}$/', (string) $number)) {
+                return response()->json([
+                    'message' => 'Validasi gagal',
+                    'errors'  => ['bpjs_number' => ['Nomor BPJS wajib diisi dan harus 13 digit angka.']],
+                ], 422);
+            }
+        } else {
+            $validated['bpjs_number'] = null;
+        }
 
         $patient->update($validated);
 

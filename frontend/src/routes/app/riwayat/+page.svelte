@@ -59,9 +59,15 @@
 								<td class="px-4 py-3"><span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 ring-1 ring-slate-200">{statusLabel[v.status] ?? v.status}</span></td>
 								<td class="px-4 py-3 text-xs">
 									{#if v.payment}
-										<span class="rounded-full px-2.5 py-1 text-xs font-medium ring-1 {v.payment.status === 'lunas' ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-amber-50 text-amber-700 ring-amber-200'}">
-											{v.payment.status === 'lunas' ? 'Lunas' : 'Belum bayar'} · {v.payment.payment_code ?? ''}
-										</span>
+										{#if v.payment.coverage === 'bpjs'}
+											<span class="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-700 ring-1 ring-sky-200">
+												Ditanggung BPJS · {v.payment.payment_code ?? ''}
+											</span>
+										{:else}
+											<span class="rounded-full px-2.5 py-1 text-xs font-medium ring-1 {v.payment.status === 'lunas' ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-amber-50 text-amber-700 ring-amber-200'}">
+												{v.payment.status === 'lunas' ? 'Lunas' : 'Belum bayar'} · {v.payment.payment_code ?? ''}
+											</span>
+										{/if}
 									{:else}
 										<span class="text-slate-400">—</span>
 									{/if}

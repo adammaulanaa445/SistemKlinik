@@ -7,6 +7,7 @@ use App\Models\Doctor;
 use App\Models\DoctorSchedule;
 use App\Models\Queue;
 use App\Models\Visit;
+use App\Services\FollowupService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -41,6 +42,13 @@ class VisitController extends Controller
             return response()->json([
                 'message' => 'Akun ini bukan akun pasien',
             ], 403);
+        }
+
+        // Pasien BPJS: nomor kartu wajib 13 digit angka
+        if ($patient->insurance_type === 'bpjs' && ! preg_match('/^\d{13}$/', (string) $patient->bpjs_number)) {
+            return response()->json([
+                'message' => 'Nomor BPJS pasien belum valid (harus 13 digit angka). Perbarui nomor BPJS pasien terlebih dahulu.',
+            ], 422);
         }
 
         // "Cek data pasien": kalau belum lengkap, wajib diisi sekarang lalu disimpan (input sekali)
@@ -157,6 +165,16 @@ class VisitController extends Controller
         return $polyclinic->queue_code . '-' . str_pad($countToday + 1, 3, '0', STR_PAD_LEFT);
     }
 
+    // Tempelkan kartu tindak lanjut keputusan dokter, tanpa membocorkan diagnosis ke daftar
+    private function attachFollowup(Visit $visit): Visit
+    {
+        $visit->setAttribute('followup', app(FollowupService::class)->forVisit($visit));
+        $visit->unsetRelation('medicalRecord');
+        $visit->unsetRelation('patient');
+
+        return $visit;
+    }
+
     // GET /api/visits/my — riwayat kunjungan pasien yang sedang login
     public function myVisits(Request $request)
     {
@@ -168,10 +186,11 @@ class VisitController extends Controller
             ], 403);
         }
 
-        $visits = Visit::with(['doctor.user', 'polyclinic', 'queue', 'payment'])
+        $visits = Visit::with(['doctor.user', 'polyclinic', 'queue', 'payment', 'medicalRecord.prescription', 'patient'])
             ->where('patient_id', $patient->id)
             ->orderByDesc('created_at')
-            ->get();
+            ->get()
+            ->each(fn ($visit) => $this->attachFollowup($visit));
 
         return response()->json(['data' => $visits]);
     }
@@ -185,7 +204,7 @@ class VisitController extends Controller
             return response()->json(['message' => 'Kunjungan tidak ditemukan'], 404);
         }
 
-        $visit = Visit::with(['doctor.user', 'polyclinic', 'queue', 'payment'])
+        $visit = Visit::with(['doctor.user', 'polyclinic', 'queue', 'payment', 'medicalRecord.prescription', 'patient'])
             ->where('patient_id', $patient->id)
             ->find($id);
 
@@ -194,6 +213,8 @@ class VisitController extends Controller
                 'message' => 'Kunjungan tidak ditemukan',
             ], 404);
         }
+
+        $this->attachFollowup($visit);
 
         return response()->json(['data' => $visit]);
     }

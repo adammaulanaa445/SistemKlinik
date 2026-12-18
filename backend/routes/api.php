@@ -1,6 +1,6 @@
 <?php
 
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DoctorController;
 use App\Http\Controllers\Api\PolyclinicController;
@@ -21,8 +21,7 @@ use App\Http\Controllers\Api\PetugasController;
 use App\Http\Controllers\Api\ReferralController;
 use App\Http\Controllers\Api\AdminMessageController;
 use App\Http\Controllers\Api\StaffScheduleController;
-use Illuminate\Support\Facades\Route;
-
+use App\Http\Controllers\Api\FollowupController;
 
 //routes publik
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
@@ -48,11 +47,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/appointments/availability', [AppointmentController::class, 'availability']);
     Route::post('/appointments', [AppointmentController::class, 'store']);
     Route::get('/appointments/my', [AppointmentController::class, 'myAppointments']);
-    Route::get('/appointments/today', [AppointmentController::class, 'today']);
-    Route::patch('/appointments/{id}/check-in', [AppointmentController::class, 'checkIn']);
-    Route::patch('/appointments/{id}/cancel', [AppointmentController::class, 'cancel']);
+    Route::get('/appointments/today', [AppointmentController::class, 'today'])
+        ->middleware('role:dokter,petugas,admin');
+    Route::patch('/appointments/{id}/check-in', [AppointmentController::class, 'checkIn'])
+        ->middleware('role:pasien,petugas,admin');
+    Route::patch('/appointments/{id}/cancel', [AppointmentController::class, 'cancel'])
+        ->middleware('role:pasien,petugas,admin');
 
-    Route::patch('/patients/{id}', [PatientController::class, 'update']);
+    Route::patch('/patients/{id}', [PatientController::class, 'update'])
+        ->middleware('role:pasien,petugas,admin');
 
     Route::middleware('role:dokter,petugas,admin')->group(function () {
         Route::get('/queues/today', [QueueController::class, 'today']);
@@ -72,8 +75,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/medical-records', [MedicalRecordController::class, 'store'])
         ->middleware('role:dokter');
 
+    // Diagnosis lengkap hanya untuk dokter (dan admin); petugas tidak melihat diagnosis
     Route::get('/patients/{id}/medical-records', [MedicalRecordController::class, 'history'])
-        ->middleware('role:dokter,petugas,admin');
+        ->middleware('role:dokter,admin');
 
     Route::get('/medicines', [MedicineController::class, 'index'])
         ->middleware('role:dokter,farmasi,petugas,admin');
@@ -104,10 +108,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/payments', [PaymentController::class, 'index']);
         Route::post('/payments', [PaymentController::class, 'store']);
         Route::patch('/payments/{id}/pay', [PaymentController::class, 'pay']);
-        Route::get('/payments/{id}', [PaymentController::class, 'show'])
-            ->middleware('role:pasien,petugas,admin');
-        Route::get('/petugas/payments/{id}', [PetugasController::class, 'showPayment'])
-            ->middleware('role:petugas,admin');
+        Route::get('/petugas/payments/{id}', [PetugasController::class, 'showPayment']);
         Route::post('/payments/{id}/snap-token', [PaymentController::class, 'createSnapToken']);
         Route::patch('/payments/{id}/midtrans-confirm', [PaymentController::class, 'confirmMidtrans']);
     });
@@ -159,24 +160,32 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dashboard/admin', [DashboardController::class, 'admin'])
         ->middleware('role:admin');
 
-    // Rujukan
-    Route::middleware('auth:sanctum')->group(function () {
-        Route::get('/referrals', [ReferralController::class, 'index'])
-            ->middleware('role:pasien,dokter,admin');
-        Route::get('/petugas/referrals', [PetugasController::class, 'referrals'])
-            ->middleware('role:petugas,admin');
-        Route::get('/referrals/{id}', [ReferralController::class, 'show'])
-            ->middleware('role:pasien,dokter,admin');
-        Route::post('/referrals', [ReferralController::class, 'store'])
-            ->middleware('role:dokter');
-        Route::patch('/referrals/{id}', [ReferralController::class, 'update'])
-            ->middleware('role:pasien,dokter,admin');
-        Route::delete('/referrals/{id}', [ReferralController::class, 'destroy'])
-            ->middleware('role:pasien,dokter,admin');
+    // Rujukan: pasien hanya membaca miliknya; ubah/hapus hanya dokter pemilik atau admin
+    Route::get('/referrals', [ReferralController::class, 'index'])
+        ->middleware('role:pasien,dokter,admin');
+    Route::get('/referrals/{id}', [ReferralController::class, 'show'])
+        ->middleware('role:pasien,dokter,admin');
+    Route::post('/referrals', [ReferralController::class, 'store'])
+        ->middleware('role:dokter');
+    Route::patch('/referrals/{id}', [ReferralController::class, 'update'])
+        ->middleware('role:dokter,admin');
+    Route::delete('/referrals/{id}', [ReferralController::class, 'destroy'])
+        ->middleware('role:dokter,admin');
+    Route::get('/referrals/{id}/history', [ReferralController::class, 'history'])
+        ->middleware('role:pasien,dokter,admin');
+    Route::get('/referrals/{id}/letter', [FollowupController::class, 'letter'])
+        ->middleware('role:pasien,dokter,petugas,admin');
 
-        Route::get('/referrals/{id}/history', [ReferralController::class, 'history'])
-            ->middleware('role:pasien,dokter,admin');
-    });
+    // Tindak lanjut keputusan dokter (petugas)
+    Route::get('/petugas/referrals', [PetugasController::class, 'referrals'])
+        ->middleware('role:petugas,admin');
+    Route::get('/petugas/followups', [FollowupController::class, 'index'])
+        ->middleware('role:petugas,admin');
+    Route::patch('/petugas/referrals/{id}/issue', [FollowupController::class, 'issueReferral'])
+        ->middleware('role:petugas');
+    Route::patch('/petugas/inpatients/{id}/confirm', [FollowupController::class, 'confirmInpatient'])
+        ->middleware('role:petugas');
+
     Route::get('/reports', [ReportController::class, 'index'])
         ->middleware('role:admin');
 });

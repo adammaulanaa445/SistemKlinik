@@ -85,6 +85,12 @@ class AppointmentController extends Controller
             return response()->json(['message' => 'Akun ini bukan akun pasien'], 403);
         }
 
+                if ($patient->insurance_type === 'bpjs' && ! preg_match('/^\d{13}$/', (string) $patient->bpjs_number)) {
+            return response()->json([
+                'message' => 'Nomor BPJS pasien belum valid (harus 13 digit angka). Perbarui nomor BPJS pasien terlebih dahulu.',
+            ], 422);
+        }
+
         $validator = Validator::make($request->all(), [
             'patient_id'         => 'nullable|exists:patients,id',
             'doctor_id'          => 'required|exists:doctors,id',
@@ -204,11 +210,16 @@ class AppointmentController extends Controller
     }
 
     // PATCH /api/appointments/{id}/check-in
+        // PATCH /api/appointments/{id}/check-in
     public function checkIn(Request $request, $id)
     {
-        $visit = Visit::with('queue')->find($id);
+        $visit = Visit::with(['queue', 'patient'])->find($id);
         if (! $visit || $visit->visit_type !== 'appointment') {
             return response()->json(['message' => 'Appointment tidak ditemukan'], 404);
+        }
+
+        if ($deny = $this->denyUnlessAllowed($request, $visit)) {
+            return $deny;
         }
 
         if ($visit->appointment_status !== 'booked') {
@@ -231,11 +242,16 @@ class AppointmentController extends Controller
     }
 
     // PATCH /api/appointments/{id}/cancel
+        // PATCH /api/appointments/{id}/cancel
     public function cancel(Request $request, $id)
     {
-        $visit = Visit::find($id);
+        $visit = Visit::with(['queue', 'patient'])->find($id);
         if (! $visit || $visit->visit_type !== 'appointment') {
             return response()->json(['message' => 'Appointment tidak ditemukan'], 404);
+        }
+
+        if ($deny = $this->denyUnlessAllowed($request, $visit)) {
+            return $deny;
         }
 
         if (in_array($visit->appointment_status, ['completed', 'cancelled'])) {
@@ -255,6 +271,21 @@ class AppointmentController extends Controller
         app(ActivityLogger::class)->log($request->user(), 'cancel', 'appointment', 'Membatalkan appointment', $visit);
 
         return response()->json(['message' => 'Appointment dibatalkan', 'data' => $visit->fresh()]);
+    }
+
+    // Hanya petugas/admin atau pasien pemilik yang boleh check-in/cancel
+    private function denyUnlessAllowed(Request $request, Visit $visit)
+    {
+        $user = $request->user();
+
+        if (in_array($user->role, ['petugas', 'admin'], true)) {
+            return null;
+        }
+        if ($user->role === 'pasien' && optional($visit->patient)->user_id === $user->id) {
+            return null;
+        }
+
+        return response()->json(['message' => 'Appointment tidak ditemukan'], 404);
     }
 
     // GET /api/appointments/today
